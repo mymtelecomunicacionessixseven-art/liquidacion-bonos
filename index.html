@@ -90,14 +90,14 @@ details summary{cursor:pointer;font-weight:600}
     <span id="acciones"><button id="csv">Descargar CSV</button> <button id="imprimir">Imprimir</button> <button id="reset">Restablecer datos de la Torre</button></span>
   </div>
   <div class="tw"><table>
-    <thead><tr><th>Técnico</th><th>Modalidad</th><th class="n" title="Órdenes completadas en la Torre en el período (cuentan para la meta)">Realizadas</th><th class="n" title="Servicios que se pagan: sin garantía, con acta y de la tabla">Pagados</th><th class="n">Infancia</th><th class="n">Bruto</th><th class="n">Préstamos</th><th class="n">Alquileres</th><th class="n">Pérdida</th><th class="n">Otros desc.</th><th class="n">Neto a pagar</th><th>Estado</th></tr></thead>
+    <thead><tr><th>Técnico</th><th title="Marca para no aplicarle a este técnico la penalidad por averías de infancia">Exonerar</th><th>Modalidad</th><th class="n" title="Órdenes completadas en la Torre en el período (cuentan para la meta)">Realizadas</th><th class="n" title="Servicios que se pagan: los realizados, menos garantías y tipos que no están en la tabla (traslados, cambios de equipo)">Pagados</th><th class="n">Infancia</th><th class="n">Bruto</th><th class="n">Préstamos</th><th class="n">Alquileres</th><th class="n">Pérdida</th><th class="n">Otros desc.</th><th class="n">Neto a pagar</th><th>Estado</th></tr></thead>
     <tbody id="tabla"></tbody>
     <tfoot id="pie"></tfoot>
   </table></div>
   <p class="mut" style="margin:0">Las casillas amarillas se editan aquí mismo. Pulsa un técnico para ver y editar cantidades, condiciones y el resto de descuentos. Los cambios se guardan en este navegador.</p>
   <div class="caja">
     <h2 style="margin:0 0 4px;font-size:18px">Detalle del cálculo por tipo de servicio</h2>
-    <p class="mut" style="margin:0 0 8px">Cada casilla muestra cantidad × valor por servicio y, debajo, el subtotal. Solo cuentan los servicios válidos (completos, con acta y sin garantía). Luego se aplican el × 2, la penalidad por infancia y los descuentos.</p>
+    <p class="mut" style="margin:0 0 8px">Cada casilla muestra cantidad × valor por servicio y, debajo, el subtotal. Cuentan los servicios realizados (completos en la Torre), menos las garantías. Luego se aplican el × 2, la penalidad por infancia y los descuentos.</p>
     <div class="tw"><table id="detServ"></table></div>
   </div>
   <details class="caja" id="tarifas" open><summary>Valores usados en el cálculo (editables)</summary><div id="tarCont"></div></details>
@@ -109,7 +109,7 @@ details summary{cursor:pointer;font-weight:600}
     <ul class="mut">
       <li><b>Planilla</b> (política de bonificaciones): bono por servicio. Sin bono si las averías de infancia superan el máximo, con 2 o más inasistencias injustificadas, memorándum o cese. Con la meta de actividades (todas: instalaciones, averías y rutinas) y la validación de las gerencias, el bono va × 2.</li>
       <li><b>Producción</b> (política de pago por producción): pago por servicio, sin multiplicador. Si la infancia supera el máximo, penalidad por cada código ejecutado en el período.</li>
-      <li>No se pagan: instalación con garantía en 30 días y la atención de esa garantía, servicios sin foto de acta (rutinas exentas), OS repetidas y tipos fuera de la tabla. Ver el detalle de cada técnico.</li>
+      <li>No se pagan: instalación con garantía en 30 días y la atención de esa garantía, OS repetidas y tipos fuera de la tabla (traslados, cambios de equipo). La cláusula de foto de acta se eliminó el 28/11: las órdenes sin acta sí se pagan. Ver el detalle de cada técnico.</li>
       <li>Neto = pago − (garantía de instalación anterior + penalidad del cliente + préstamos + alquileres + pérdida [+ penalidad por infancia]). Lo que no alcanza queda como saldo para meses siguientes.</li>
     </ul>
   </details>
@@ -127,9 +127,9 @@ const corto=t=>{const p=t.split(',');if(p.length<2)return titulo(t);const ap=p[0
 function toast(t){const e=$('#toast');e.textContent=t;e.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>e.hidden=true,2600)}
 
 const CONC=[['hor','Horizontal'],['ver','Vertical'],['b2b','B2B o referido'],['ave','Avería sin cableado'],['rec','Avería con cableado'],['rut','Rutinas']];
-const TAR0={ver:'2026-11-28b',planilla:{hor:5,ver:4,b2b:7,sin:5,ave:2,rec:3,rut:2},produccion:{hor:75,ver:65,b2b:85,sin:75,ave:25,rec:40,rut:25},meta:75,infMax:0.03,penCod:5,faltasMax:2,reglas:{acta:true,x2:true,infPlan:true,faltas:true,memo:true,cese:true,infProd:true,garAnt:true,penCli:true}};
+const TAR0={ver:'2026-11-28b',planilla:{hor:5,ver:4,b2b:7,sin:5,ave:2,rec:3,rut:2},produccion:{hor:75,ver:65,b2b:85,sin:75,ave:25,rec:40,rut:25},meta:75,infMax:0.03,penCod:5,faltasMax:2,reglas:{x2:true,infPlan:true,faltas:true,memo:true,cese:true,infProd:true,garAnt:true,penCli:true}};
 /* Penalidades de las políticas que se pueden activar o desactivar */
-const REGLAS=[['acta','Exigir foto de acta: sin acta no se paga (sí cuenta para la meta)','Bonos §6.6 · Producción §5.6'],['x2','Planilla: multiplicador × 2 al llegar a la meta de actividades realizadas (con validación)','Bonos §5'],['infPlan','Planilla: sin bono si las averías de infancia superan el máximo','Bonos §6.4'],['faltas','Planilla: sin bono con inasistencias injustificadas','Bonos §10'],['memo','Planilla: sin bono con memorándum o falta de conducta','Bonos §8'],['infProd','Producción: penalidad por código si la infancia supera el máximo','Producción §5.4'],['cese','Sin pago si cesó antes de la fecha de pago','Bonos §6.2 · Producción §5.2'],['garAnt','Descontar la garantía de una instalación pagada antes','Bonos §6.7 · Producción §5.7'],['penCli','Descontar la penalidad del cliente','Bonos §9 · Producción §7 y §8']];
+const REGLAS=[['x2','Planilla: multiplicador × 2 al llegar a la meta de actividades realizadas (con validación)','Bonos §5'],['infPlan','Planilla: sin bono si las averías de infancia superan el máximo','Bonos §6.4'],['faltas','Planilla: sin bono con inasistencias injustificadas','Bonos §10'],['memo','Planilla: sin bono con memorándum o falta de conducta','Bonos §8'],['infProd','Producción: penalidad por código si la infancia supera el máximo','Producción §5.4'],['cese','Sin pago si cesó antes de la fecha de pago','Bonos §6.2 · Producción §5.2'],['garAnt','Descontar la garantía de una instalación pagada antes','Bonos §6.7 · Producción §5.7'],['penCli','Descontar la penalidad del cliente','Bonos §9 · Producción §7 y §8']];
 const MODO={planilla:'Planilla',produccion:'Producción'};
 let D=null,ED={},TAR=structuredClone(TAR0),FIL={m:'',q:''},ABIERTA=null,CLAVE_ED='';
 
@@ -137,8 +137,8 @@ let D=null,ED={},TAR=structuredClone(TAR0),FIL={m:'',q:''},ABIERTA=null,CLAVE_ED
 const val=(t,k)=>{const e=ED[t.id]||{};return e[k]!==undefined?e[k]:(t[k]!==undefined?t[k]:0)};
 function calc(t){
   const R=TAR.reglas,e=ED[t.id]||{};
-  /* Órdenes sin foto de acta: no se pagan mientras la regla de acta (§6.6 / §5.6) esté activa */
-  const tar=TAR[t.modo],c={},sa=t.sinActa||{};for(const [k] of CONC)c[k]=(+val(t,k)||0)+(R.acta?0:(+sa[k]||0));
+  /* Cláusula de foto de acta eliminada el 28/11: las órdenes completadas sin acta también se pagan */
+  const tar=TAR[t.modo],c={},sa=t.sinActa||{};for(const [k] of CONC)c[k]=(+val(t,k)||0)+(+sa[k]||0);
   const nSinActa=Object.values(sa).reduce((s,v)=>s+v,0);
   const bruto=CONC.reduce((s,[k])=>s+c[k]*(+tar[k]||0),0);
   const inst=+val(t,'inst')||0,gar=+val(t,'gar')||0,inf=inst?gar/inst:0,cod=+val(t,'cod')||0;
@@ -178,9 +178,9 @@ function pintar(){
   av.push('Registra a mano lo que la Torre no trae: códigos observados, inasistencias, memorándums y penalidades del cliente.');
   $('#avisos').innerHTML='<ul>'+av.map(a=>'<li>'+a+'</li>').join('')+'</ul>';
   $('#tabla').innerHTML=vis.map(({t,r})=>{const ab=ABIERTA===t.id;
-    return `<tr class="fila${ab?' abierta':''}" data-f="${esc(t.id)}"><td><b>${esc(corto(t.nombre))}</b></td><td><span class="chip ${t.modo==='planilla'?'neu':'ave'}">${MODO[t.modo]}</span></td><td class="n">${r.act}</td><td class="n"><b>${r.serv}</b>${r.act>r.serv?`<div class="mut">${r.act-r.serv} no se pagan</div>`:''}</td><td class="n">${pct(r.inf)}</td><td class="n">${sol(r.pago)}</td><td class="n">${num(t.id,'prest',val(t,'prest')||'')}</td><td class="n">${num(t.id,'alq',val(t,'alq')||'')}</td><td class="n">${num(t.id,'perd',val(t,'perd')||'')}</td><td class="n">${sol(r.otros)}</td><td class="n"><b>${sol(r.neto)}</b>${r.saldo?`<div class="mut">Saldo ${sol(r.saldo)}</div>`:''}</td><td><span class="chip ${r.clase}">${esc(r.estado)}</span></td></tr>`+(ab?`<tr><td colspan="12" style="padding:0">${detalle(t,r)}</td></tr>`:'')}).join('')||'<tr><td colspan="12">Ningún técnico con ese filtro.</td></tr>';
+    return `<tr class="fila${ab?' abierta':''}" data-f="${esc(t.id)}"><td><b>${esc(corto(t.nombre))}</b></td><td style="white-space:nowrap"><label class="mut" title="No aplicarle a este técnico la penalidad por averías de infancia"><input type="checkbox" data-id="${esc(t.id)}" data-k="exInf" ${val(t,'exInf')?'checked':''}> Infancia</label></td><td><span class="chip ${t.modo==='planilla'?'neu':'ave'}">${MODO[t.modo]}</span></td><td class="n">${r.act}</td><td class="n"><b>${r.serv}</b>${r.act>r.serv?`<div class="mut">${r.act-r.serv} no se pagan</div>`:''}</td><td class="n">${pct(r.inf)}</td><td class="n">${sol(r.pago)}</td><td class="n">${num(t.id,'prest',val(t,'prest')||'')}</td><td class="n">${num(t.id,'alq',val(t,'alq')||'')}</td><td class="n">${num(t.id,'perd',val(t,'perd')||'')}</td><td class="n">${sol(r.otros)}</td><td class="n"><b>${sol(r.neto)}</b>${r.saldo?`<div class="mut">Saldo ${sol(r.saldo)}</div>`:''}</td><td><span class="chip ${r.clase}">${esc(r.estado)}</span></td></tr>`+(ab?`<tr><td colspan="13" style="padding:0">${detalle(t,r)}</td></tr>`:'')}).join('')||'<tr><td colspan="13">Ningún técnico con ese filtro.</td></tr>';
   const S=k=>vis.reduce((s,x)=>s+x.r[k],0);
-  $('#pie').innerHTML=`<tr><td colspan="2"><b>Total (${vis.length})</b></td><td class="n"><b>${S('act')}</b></td><td class="n"><b>${S('serv')}</b></td><td></td><td class="n"><b>${sol(S('pago'))}</b></td><td class="n">${sol(S('prest'))}</td><td class="n">${sol(S('alq'))}</td><td class="n">${sol(S('perd'))}</td><td class="n">${sol(S('otros'))}</td><td class="n"><b>${sol(S('neto'))}</b></td><td></td></tr>`;
+  $('#pie').innerHTML=`<tr><td colspan="3"><b>Total (${vis.length})</b></td><td class="n"><b>${S('act')}</b></td><td class="n"><b>${S('serv')}</b></td><td></td><td class="n"><b>${sol(S('pago'))}</b></td><td class="n">${sol(S('prest'))}</td><td class="n">${sol(S('alq'))}</td><td class="n">${sol(S('perd'))}</td><td class="n">${sol(S('otros'))}</td><td class="n"><b>${sol(S('neto'))}</b></td><td></td></tr>`;
   $('#detServ').innerHTML=detalleServicios(vis);
   $('#g1').innerHTML=barras('Neto a pagar por técnico',vis.map(x=>({n:corto(x.t.nombre),v:[x.r.pago,x.r.desc,x.r.neto]})),['Pago','Descuentos','Neto']);
   const tipos=[['Garantía de instalación anterior','garAnt'],['Penalidad del cliente','penCli'],['Penalidad por infancia','penInf'],['Préstamos','prest'],['Alquileres','alq'],['Pérdida','perd']];
@@ -205,7 +205,7 @@ function detalle(t,r){
   <div><h3>Servicios pagados</h3>${cant}<div class="campo"><b>Pago ${t.modo==='planilla'?'regular':''}</b><b>${sol(r.bruto)}</b></div>${r.x2?`<div class="campo"><b>Con × 2</b><b>${sol(r.pago)}</b></div>`:''}</div>
   <div><h3>Condiciones</h3>${f('inst','Instalaciones (para infancia)',val(t,'inst'))}${f('gar','Instalaciones con garantía',val(t,'gar'))}<div class="campo"><span>Infancia (máx. ${pct(TAR.infMax)})</span><span class="chip ${r.inf>TAR.infMax?'mal':'ok'}">${pct(r.inf)}</span></div>
   ${t.modo==='planilla'?`${f('real',`Actividades realizadas (meta ${TAR.meta}): ${r.act>=TAR.meta?'llega':'faltan '+(TAR.meta-r.act)}`,r.act)}${chk('x2','× 2 validado por las gerencias')}${f('faltas','Inasistencias injustificadas',val(t,'faltas')||'')}${chk('memo','Memorándum o falta de conducta')}`:`${f('cod','Códigos ejecutados',val(t,'cod'))}<div class="campo"><span>Penalidad por infancia</span><b>${sol(r.penInf)}</b></div>`}
-  ${r.nSinActa?`<div class="campo"><span>Órdenes sin foto de acta en la Torre</span><span class="chip ${TAR.reglas.acta?'mal':'ok'}">${r.nSinActa} · ${TAR.reglas.acta?'no se pagan':'se pagan'}</span></div>`:''}
+  ${r.nSinActa?`<div class="campo"><span>Órdenes sin foto de acta en la Torre (ya incluidas en el pago)</span><span class="chip neu">${r.nSinActa}</span></div>`:''}
   ${chk('exInf','Exonerar de la penalidad por infancia')}${chk('cesado','Cesó antes de la fecha de pago')}</div>
   <div><h3>Descuentos</h3><div class="campo"><label>Garantía de instalación anterior${garDef?` <span class="mut">(sugerido ${sol(garDef)})</span>`:''}</label>${num(t.id,'garAntM',e.garAntM!==undefined?e.garAntM:garDef)}</div>${f('penCli','Penalidad del cliente',val(t,'penCli')||'')}${f('prest','Préstamos',val(t,'prest')||'')}${f('alq','Alquileres',val(t,'alq')||'')}${f('perd','Pérdida',val(t,'perd')||'')}
   <div class="campo"><b>Total descuentos</b><b>${sol(r.desc)}</b></div><div class="campo"><b>Neto a pagar</b><b>${sol(r.neto)}</b></div>${r.saldo?`<div class="campo"><span>Saldo para meses siguientes</span><b>${sol(r.saldo)}</b></div>`:''}</div>
