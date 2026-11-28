@@ -126,8 +126,8 @@ const titulo=s=>String(s).toLowerCase().replace(/(^|[\s,])(\p{L})/gu,(m,a,b)=>a+
 const corto=t=>{const p=t.split(',');if(p.length<2)return titulo(t);const ap=p[0].trim().split(' '),no=p[1].trim().split(' ')[0];const a=ap[0].length<=3&&ap[1]?ap[0]+' '+ap[1]:ap[0];return titulo(no+' '+a)};
 function toast(t){const e=$('#toast');e.textContent=t;e.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>e.hidden=true,2600)}
 
-const CONC=[['hor','Horizontal'],['ver','Vertical'],['b2b','B2B o referido'],['sin','Sin clasificar'],['ave','Avería sin cableado'],['rec','Avería con cableado'],['rut','Rutinas']];
-const TAR0={planilla:{hor:5,ver:4,b2b:7,sin:0,ave:2,rec:3,rut:2},produccion:{hor:75,ver:65,b2b:85,sin:0,ave:25,rec:40,rut:25},meta:75,infMax:0.03,penCod:5,faltasMax:2,reglas:{infPlan:true,faltas:true,memo:true,cese:true,infProd:true,garAnt:true,penCli:true}};
+const CONC=[['hor','Horizontal'],['ver','Vertical'],['b2b','B2B o referido'],['sin','Sin clasificar (como horizontal)'],['ave','Avería sin cableado'],['rec','Avería con cableado'],['rut','Rutinas']];
+const TAR0={ver:'2026-11-28b',planilla:{hor:5,ver:4,b2b:7,sin:5,ave:2,rec:3,rut:2},produccion:{hor:75,ver:65,b2b:85,sin:75,ave:25,rec:40,rut:25},meta:75,infMax:0.03,penCod:5,faltasMax:2,reglas:{infPlan:true,faltas:true,memo:true,cese:true,infProd:true,garAnt:true,penCli:true}};
 /* Penalidades de las políticas que se pueden activar o desactivar */
 const REGLAS=[['infPlan','Planilla: sin bono si las averías de infancia superan el máximo','Bonos §6.4'],['faltas','Planilla: sin bono con inasistencias injustificadas','Bonos §10'],['memo','Planilla: sin bono con memorándum o falta de conducta','Bonos §8'],['infProd','Producción: penalidad por código si la infancia supera el máximo','Producción §5.4'],['cese','Sin pago si cesó antes de la fecha de pago','Bonos §6.2 · Producción §5.2'],['garAnt','Descontar la garantía de una instalación pagada antes','Bonos §6.7 · Producción §5.7'],['penCli','Descontar la penalidad del cliente','Bonos §9 · Producción §7 y §8']];
 const MODO={planilla:'Planilla',produccion:'Producción'};
@@ -171,7 +171,7 @@ function pintar(){
   const desc=todos.reduce((s,x)=>s+x.r.desc,0),cob=todos.filter(x=>x.r.neto>0).length;
   $('#kpis').innerHTML=[[sol(tot('')),'Total neto a pagar'],[sol(tot('planilla')),'Planilla · '+fec(D.periodos.planilla[0])+' al '+fec(D.periodos.planilla[1])],[sol(tot('produccion')),'Producción · '+fec(D.periodos.produccion[0])+' al '+fec(D.periodos.produccion[1])],[sol(desc),'Descuentos y penalidades'],[cob+' de '+todos.length,'Técnicos que cobran']].map(([b,s])=>`<div class="kpi"><b>${b}</b><span>${esc(s)}</span></div>`).join('');
   const sinCl=todos.reduce((s,x)=>s+x.r.c.sin,0),av=[];
-  if(sinCl&&(!TAR.planilla.sin||!TAR.produccion.sin))av.push(`<b>${sinCl} instalaciones sin clasificar</b> (la Torre no dice si son horizontales o verticales) se pagan con la tarifa de "Sin clasificar" en Tarifas (hoy planilla ${sol(TAR.planilla.sin)}, producción ${sol(TAR.produccion.sin)}). Cámbiala o pasa las cantidades a su columna en cada técnico.`);
+  if(sinCl)av.push(`<b>${sinCl} instalaciones sin clasificar</b> (la Torre no dice si son horizontales o verticales) se pagan como horizontales: planilla ${sol(TAR.planilla.sin)}, producción ${sol(TAR.produccion.sin)}. Si alguna es vertical, pásala a su columna en el técnico.`);
   av.push('Registra a mano lo que la Torre no trae: códigos observados, inasistencias, memorándums y penalidades del cliente.');
   $('#avisos').innerHTML='<ul>'+av.map(a=>'<li>'+a+'</li>').join('')+'</ul>';
   $('#tabla').innerHTML=vis.map(({t,r})=>{const ab=ABIERTA===t.id;
@@ -230,7 +230,7 @@ function pintarTarifas(){
 
 /* ---------- Guardado local ---------- */
 function guardar(){try{localStorage.setItem(CLAVE_ED,JSON.stringify({ED,TAR}))}catch(e){}}
-function cargar(){try{const g=JSON.parse(localStorage.getItem(CLAVE_ED)||'null');if(g){ED=g.ED||{};TAR={...structuredClone(TAR0),...g.TAR};TAR.reglas={...TAR0.reglas,...(g.TAR||{}).reglas}}}catch(e){}}
+function cargar(){try{const g=JSON.parse(localStorage.getItem(CLAVE_ED)||'null');if(g){ED=g.ED||{};/* Tarifas guardadas con una versión anterior: se toman las vigentes */TAR=(g.TAR||{}).ver===TAR0.ver?{...structuredClone(TAR0),...g.TAR}:{...structuredClone(TAR0),reglas:(g.TAR||{}).reglas||TAR0.reglas};TAR.reglas={...TAR0.reglas,...(g.TAR||{}).reglas}}}catch(e){}}
 function pintarReglas(){$('#reglas').innerHTML=REGLAS.map(([k,t,s])=>`<label class="campo" style="grid-template-columns:auto 1fr auto"><input type="checkbox" data-regla="${k}" ${TAR.reglas[k]?'checked':''}><span>${esc(t)}</span><span class="chip ${TAR.reglas[k]?'ok':'mal'}">${TAR.reglas[k]?'Se aplica':'Desactivada'} · ${esc(s)}</span></label>`).join('')}
 
 /* ---------- Eventos ---------- */
