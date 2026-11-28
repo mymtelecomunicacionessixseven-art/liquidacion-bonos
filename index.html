@@ -1,0 +1,256 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Liquidación de bonos y producción · M&amp;M Telecomunicaciones</title>
+<link rel="icon" href="logo.png">
+<style>
+:root{--bg:#f3f5f7;--panel:#fff;--tinta:#16212c;--suave:#566474;--linea:#d7dee5;--azul:#0b5cad;--azul-t:#e4eef8;--ok:#14713f;--ok-t:#e0f2e7;--mal:#b3261e;--mal-t:#fae6e4;--ave:#8a5a00;--ave-t:#fbf0d6;--cab:#0c3f75;--edit:#fffbe6;--c1:#2a78d6;--c2:#e8743b;--c3:#1fa37a}
+@media (prefers-color-scheme:dark){:root{--bg:#10171e;--panel:#18222c;--tinta:#e8eef3;--suave:#9dacba;--linea:#2e3b47;--azul:#6eb0f2;--azul-t:#1a3147;--ok:#6fd39a;--ok-t:#163426;--mal:#f3968f;--mal-t:#3c1c1a;--ave:#e9c26a;--ave-t:#37290e;--cab:#0c2f55;--edit:#2a2610;color-scheme:dark}}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--tinta);font:15px/1.45 'Segoe UI',system-ui,Arial,sans-serif;font-variant-numeric:tabular-nums}
+header{background:var(--cab);color:#fff;padding:14px max(16px,env(safe-area-inset-left));display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center}
+header img{height:38px;background:#fff;border-radius:6px;padding:3px}
+h1{margin:0;font-size:22px;letter-spacing:.2px}
+header small{display:block;opacity:.85;font-size:13px;font-weight:400}
+.esp{flex:1}
+main{max-width:1320px;margin:auto;padding:16px max(16px,env(safe-area-inset-left)) 60px;display:grid;gap:14px}
+main>*{min-width:0}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;background:var(--panel);border:1px solid var(--linea);border-radius:6px;padding:6px 12px;font-weight:600}
+button:hover{border-color:var(--azul)}
+button.pri{background:var(--azul);border-color:var(--azul);color:#fff}
+header button{background:transparent;color:#fff;border-color:rgba(255,255,255,.55)}
+input[type=number]{width:78px;text-align:right;background:var(--edit);border:1px solid var(--linea);border-radius:5px;padding:4px 6px}
+input[type=search],input[type=password]{background:var(--panel);border:1px solid var(--linea);border-radius:6px;padding:7px 10px}
+:focus-visible{outline:2px solid var(--azul);outline-offset:1px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
+.kpi{background:var(--panel);border:1px solid var(--linea);border-radius:8px;padding:10px 14px}
+.kpi b{display:block;font-size:26px;line-height:1.15}
+.kpi span{color:var(--suave);font-size:13px}
+.barra{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.seg{display:inline-flex;border:1px solid var(--linea);border-radius:7px;overflow:hidden}
+.seg button{border:0;border-radius:0;background:var(--panel)}
+.seg button.on{background:var(--azul);color:#fff}
+.caja{background:var(--panel);border:1px solid var(--linea);border-radius:8px;padding:12px 14px}
+.tw{overflow-x:auto;background:var(--panel);border:1px solid var(--linea);border-radius:8px}
+table{border-collapse:collapse;width:100%}
+th{font-size:12.5px;text-transform:uppercase;letter-spacing:.3px;text-align:left;background:var(--azul-t);padding:8px 9px;white-space:nowrap}
+td{padding:6px 9px;border-top:1px solid var(--linea);vertical-align:middle}
+.n{text-align:right;white-space:nowrap}
+tr.fila{cursor:pointer}
+tr.fila:hover td{background:var(--azul-t)}
+tr.abierta>td{background:var(--azul-t)}
+.chip{display:inline-block;padding:1px 8px;border-radius:12px;font-size:12.5px;font-weight:600;white-space:nowrap}
+.ok{background:var(--ok-t);color:var(--ok)}.mal{background:var(--mal-t);color:var(--mal)}.ave{background:var(--ave-t);color:var(--ave)}.neu{background:var(--azul-t);color:var(--azul)}
+.mut{color:var(--suave);font-size:13px}
+.det{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:12px;padding:12px;background:var(--bg)}
+.det h3{margin:0 0 6px;font-size:14px;text-transform:uppercase;letter-spacing:.3px}
+.campo{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center;padding:3px 0}
+.dos{display:grid;grid-template-columns:repeat(auto-fit,minmax(380px,1fr));gap:14px}
+.dos>*{min-width:0}
+svg text{font-family:inherit}
+.aviso{background:var(--ave-t);border:1px solid var(--linea);border-left:4px solid var(--ave);border-radius:6px;padding:9px 13px}
+.aviso ul{margin:4px 0 0;padding-left:20px}
+details summary{cursor:pointer;font-weight:600}
+#bloqueo{max-width:420px;margin:60px auto;background:var(--panel);border:1px solid var(--linea);border-radius:10px;padding:22px}
+#bloqueo input[type=password]{width:100%;margin:6px 0 10px}
+#toast{position:fixed;left:50%;transform:translateX(-50%);bottom:18px;background:var(--tinta);color:var(--bg);padding:8px 16px;border-radius:6px}
+.edit{background:var(--edit)}
+@media print{header button,.barra,#acciones,details{display:none!important}body{background:#fff}}
+</style>
+</head>
+<body>
+<header>
+  <img src="logo.png" alt="M&amp;M Telecomunicaciones">
+  <div><h1>Liquidación de bonos y producción<small id="sub">M&amp;M Telecomunicaciones</small></h1></div>
+  <div class="esp"></div>
+  <button id="salir" hidden>Cerrar sesión</button>
+</header>
+
+<div id="bloqueo">
+  <h2 style="margin-top:0">Datos protegidos</h2>
+  <p class="mut">Los nombres y montos de esta liquidación están cifrados. Escribe la clave para verlos.</p>
+  <form id="fClave"><label>Clave<input type="password" id="clave" autocomplete="current-password" required></label>
+  <label class="mut"><input type="checkbox" id="recordar"> Recordar en este equipo</label><br><br>
+  <button class="pri">Abrir</button> <span id="cMsg" class="mut"></span></form>
+</div>
+
+<main id="app" hidden>
+  <div class="kpis" id="kpis"></div>
+  <div class="aviso" id="avisos"></div>
+  <div class="barra">
+    <div class="seg" id="seg"><button data-m="" class="on">Todos</button><button data-m="planilla">Planilla</button><button data-m="produccion">Producción</button></div>
+    <input type="search" id="buscar" placeholder="Buscar técnico" aria-label="Buscar técnico">
+    <span class="esp"></span>
+    <span id="acciones"><button id="csv">Descargar CSV</button> <button id="imprimir">Imprimir</button> <button id="reset">Restablecer datos de la Torre</button></span>
+  </div>
+  <div class="tw"><table>
+    <thead><tr><th>Técnico</th><th>Modalidad</th><th class="n">Servicios</th><th class="n">Infancia</th><th class="n">Bruto</th><th class="n">Préstamos</th><th class="n">Alquileres</th><th class="n">Pérdida</th><th class="n">Otros desc.</th><th class="n">Neto a pagar</th><th>Estado</th></tr></thead>
+    <tbody id="tabla"></tbody>
+    <tfoot id="pie"></tfoot>
+  </table></div>
+  <p class="mut" style="margin:0">Las casillas amarillas se editan aquí mismo. Pulsa un técnico para ver y editar cantidades, condiciones y el resto de descuentos. Los cambios se guardan en este navegador.</p>
+  <div class="dos">
+    <div class="caja"><div id="g1"></div></div>
+    <div class="caja"><div id="g2"></div></div>
+  </div>
+  <details class="caja" id="tarifas"><summary>Tarifas y parámetros (editables)</summary><div id="tarCont"></div></details>
+  <details class="caja"><summary>Cómo se calcula</summary>
+    <ul class="mut">
+      <li><b>Planilla</b> (política de bonificaciones): bono por servicio. Sin bono si las averías de infancia superan el máximo, con 2 o más inasistencias injustificadas, memorándum o cese. Con la meta de actividades (instalaciones + averías, sin rutinas) y la validación de las gerencias, el bono va × 2.</li>
+      <li><b>Producción</b> (política de pago por producción): pago por servicio, sin multiplicador. Si la infancia supera el máximo, penalidad por cada código ejecutado en el período.</li>
+      <li>No se pagan: instalación con garantía en 30 días y la atención de esa garantía, servicios sin foto de acta (rutinas exentas), OS repetidas y tipos fuera de la tabla. Ver el detalle de cada técnico.</li>
+      <li>Neto = pago − (garantía de instalación anterior + penalidad del cliente + préstamos + alquileres + pérdida [+ penalidad por infancia]). Lo que no alcanza queda como saldo para meses siguientes.</li>
+    </ul>
+  </details>
+</main>
+<div id="toast" hidden></div>
+
+<script>
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const sol=n=>'S/ '+(+n||0).toLocaleString('es-PE',{minimumFractionDigits:2,maximumFractionDigits:2});
+const pct=n=>(100*n).toLocaleString('es-PE',{minimumFractionDigits:1,maximumFractionDigits:1})+'%';
+const fec=f=>f.slice(8)+'/'+f.slice(5,7)+'/'+f.slice(0,4);
+const titulo=s=>String(s).toLowerCase().replace(/(^|[\s,])(\p{L})/gu,(m,a,b)=>a+b.toUpperCase());
+const corto=t=>{const p=t.split(',');if(p.length<2)return titulo(t);const ap=p[0].trim().split(' '),no=p[1].trim().split(' ')[0];const a=ap[0].length<=3&&ap[1]?ap[0]+' '+ap[1]:ap[0];return titulo(no+' '+a)};
+function toast(t){const e=$('#toast');e.textContent=t;e.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>e.hidden=true,2600)}
+
+const CONC=[['hor','Horizontal'],['ver','Vertical'],['b2b','B2B o referido'],['sin','Sin clasificar'],['ave','Avería sin cableado'],['rec','Avería con cableado'],['rut','Rutinas']];
+const TAR0={planilla:{hor:5,ver:4,b2b:7,sin:0,ave:2,rec:3,rut:2},produccion:{hor:75,ver:65,b2b:85,sin:0,ave:25,rec:40,rut:25},meta:75,infMax:0.03,penCod:5,faltasMax:2};
+const MODO={planilla:'Planilla',produccion:'Producción'};
+let D=null,ED={},TAR=structuredClone(TAR0),FIL={m:'',q:''},ABIERTA=null,CLAVE_ED='';
+
+/* ---------- Cálculo ---------- */
+const val=(t,k)=>{const e=ED[t.id]||{};return e[k]!==undefined?e[k]:(t[k]!==undefined?t[k]:0)};
+function calc(t){
+  const tar=TAR[t.modo],c={};for(const [k] of CONC)c[k]=+val(t,k)||0;
+  const bruto=CONC.reduce((s,[k])=>s+c[k]*(+tar[k]||0),0);
+  const inst=+val(t,'inst')||0,gar=+val(t,'gar')||0,inf=inst?gar/inst:0,cod=+val(t,'cod')||0;
+  const serv=CONC.reduce((s,[k])=>s+c[k],0),act=serv-c.rut;
+  const cesado=!!val(t,'cesado'),faltas=+val(t,'faltas')||0,memo=!!val(t,'memo'),x2v=!!val(t,'x2');
+  const e=ED[t.id]||{};
+  const garAnt=e.garAntM!==undefined?+e.garAntM||0:(t.garAnt?(+tar[t.garAnt]||0):0);
+  const penCli=+val(t,'penCli')||0,prest=+val(t,'prest')||0,alq=+val(t,'alq')||0,perd=+val(t,'perd')||0;
+  let pago=0,estado='',clase='ok',penInf=0,x2=false;
+  if(t.modo==='planilla'){
+    const bloq=cesado?'Cesado':inf>TAR.infMax?'Infancia mayor al máximo':faltas>=TAR.faltasMax?'Inasistencias':memo?'Memorándum':'';
+    x2=!bloq&&x2v&&act>=TAR.meta;
+    pago=bloq?0:bruto*(x2?2:1);estado=bloq||(x2?'Cobra × 2':'Cobra');clase=bloq?'mal':'ok';
+    if(!bloq&&act>=TAR.meta&&!x2v){estado='Meta: falta validar × 2';clase='ave'}
+  }else{
+    penInf=inf>TAR.infMax?cod*TAR.penCod:0;
+    pago=cesado?0:bruto;estado=cesado?'Cesado':penInf?'Cobra con penalidad de infancia':'Cobra';clase=cesado?'mal':penInf?'ave':'ok';
+  }
+  const otros=garAnt+penCli+penInf,desc=otros+prest+alq+perd;
+  const neto=cesado?0:Math.max(0,pago-desc),saldo=cesado?0:Math.max(0,desc-pago);
+  if(!cesado&&pago>0&&neto===0){estado='Descuentos cubren el pago';clase='ave'}
+  if(!pago&&!cesado&&clase==='ok'){estado='Sin pago';clase='neu'}
+  return {c,bruto,pago,inst,gar,inf,cod,serv,act,garAnt,penCli,penInf,prest,alq,perd,otros,desc,neto,saldo,estado,clase,x2,cesado,faltas,memo,x2v};
+}
+
+/* ---------- Vista ---------- */
+function filas(){const q=FIL.q.trim().toLowerCase();return D.tecnicos.filter(t=>(!FIL.m||t.modo===FIL.m)&&(!q||t.nombre.toLowerCase().includes(q)))}
+const num=(id,k,v,paso)=>`<input type="number" min="0" step="${paso||'any'}" value="${esc(v)}" data-id="${esc(id)}" data-k="${k}" aria-label="${esc(k)}">`;
+function pintar(){
+  const todos=D.tecnicos.map(t=>({t,r:calc(t)})),vis=filas().map(t=>({t,r:calc(t)}));
+  const tot=m=>todos.filter(x=>!m||x.t.modo===m).reduce((s,x)=>s+x.r.neto,0);
+  const desc=todos.reduce((s,x)=>s+x.r.desc,0),cob=todos.filter(x=>x.r.neto>0).length;
+  $('#kpis').innerHTML=[[sol(tot('')),'Total neto a pagar'],[sol(tot('planilla')),'Planilla · '+fec(D.periodos.planilla[0])+' al '+fec(D.periodos.planilla[1])],[sol(tot('produccion')),'Producción · '+fec(D.periodos.produccion[0])+' al '+fec(D.periodos.produccion[1])],[sol(desc),'Descuentos y penalidades'],[cob+' de '+todos.length,'Técnicos que cobran']].map(([b,s])=>`<div class="kpi"><b>${b}</b><span>${esc(s)}</span></div>`).join('');
+  const sinCl=todos.reduce((s,x)=>s+x.r.c.sin,0),av=[];
+  if(sinCl&&(!TAR.planilla.sin||!TAR.produccion.sin))av.push(`<b>${sinCl} instalaciones sin clasificar</b> (la Torre no dice si son horizontales o verticales) se pagan con la tarifa de "Sin clasificar" en Tarifas (hoy planilla ${sol(TAR.planilla.sin)}, producción ${sol(TAR.produccion.sin)}). Cámbiala o pasa las cantidades a su columna en cada técnico.`);
+  av.push('Registra a mano lo que la Torre no trae: códigos observados, inasistencias, memorándums y penalidades del cliente.');
+  $('#avisos').innerHTML='<ul>'+av.map(a=>'<li>'+a+'</li>').join('')+'</ul>';
+  $('#tabla').innerHTML=vis.map(({t,r})=>{const ab=ABIERTA===t.id;
+    return `<tr class="fila${ab?' abierta':''}" data-f="${esc(t.id)}"><td><b>${esc(corto(t.nombre))}</b></td><td><span class="chip ${t.modo==='planilla'?'neu':'ave'}">${MODO[t.modo]}</span></td><td class="n">${r.serv}</td><td class="n">${pct(r.inf)}</td><td class="n">${sol(r.pago)}</td><td class="n">${num(t.id,'prest',val(t,'prest')||'')}</td><td class="n">${num(t.id,'alq',val(t,'alq')||'')}</td><td class="n">${num(t.id,'perd',val(t,'perd')||'')}</td><td class="n">${sol(r.otros)}</td><td class="n"><b>${sol(r.neto)}</b>${r.saldo?`<div class="mut">Saldo ${sol(r.saldo)}</div>`:''}</td><td><span class="chip ${r.clase}">${esc(r.estado)}</span></td></tr>`+(ab?`<tr><td colspan="11" style="padding:0">${detalle(t,r)}</td></tr>`:'')}).join('')||'<tr><td colspan="11">Ningún técnico con ese filtro.</td></tr>';
+  const S=k=>vis.reduce((s,x)=>s+x.r[k],0);
+  $('#pie').innerHTML=`<tr><td colspan="4"><b>Total (${vis.length})</b></td><td class="n"><b>${sol(S('pago'))}</b></td><td class="n">${sol(S('prest'))}</td><td class="n">${sol(S('alq'))}</td><td class="n">${sol(S('perd'))}</td><td class="n">${sol(S('otros'))}</td><td class="n"><b>${sol(S('neto'))}</b></td><td></td></tr>`;
+  $('#g1').innerHTML=barras('Neto a pagar por técnico',vis.map(x=>({n:corto(x.t.nombre),v:[x.r.pago,x.r.desc,x.r.neto]})),['Pago','Descuentos','Neto']);
+  const tipos=[['Garantía de instalación anterior','garAnt'],['Penalidad del cliente','penCli'],['Penalidad por infancia','penInf'],['Préstamos','prest'],['Alquileres','alq'],['Pérdida','perd']];
+  $('#g2').innerHTML=barras('Descuentos por tipo',tipos.map(([n,k])=>({n,v:[vis.filter(x=>x.t.modo==='planilla').reduce((s,x)=>s+x.r[k],0),vis.filter(x=>x.t.modo==='produccion').reduce((s,x)=>s+x.r[k],0)]})),['Planilla','Producción']);
+}
+function detalle(t,r){
+  const tar=TAR[t.modo],chk=(k,et)=>`<div class="campo"><label for="c_${k}">${et}</label><input type="checkbox" id="c_${k}" data-id="${esc(t.id)}" data-k="${k}" ${val(t,k)?'checked':''}></div>`;
+  const f=(k,et,v)=>`<div class="campo"><label>${et}</label>${num(t.id,k,v)}</div>`;
+  const cant=CONC.map(([k,n])=>`<div class="campo"><label>${n} <span class="mut">× ${sol(tar[k])}</span></label>${num(t.id,k,val(t,k),1)}</div>`).join('');
+  const garDef=t.garAnt?(+tar[t.garAnt]||0):0,e=ED[t.id]||{};
+  return `<div class="det">
+  <div><h3>Servicios pagados</h3>${cant}<div class="campo"><b>Pago ${t.modo==='planilla'?'regular':''}</b><b>${sol(r.bruto)}</b></div>${r.x2?`<div class="campo"><b>Con × 2</b><b>${sol(r.pago)}</b></div>`:''}</div>
+  <div><h3>Condiciones</h3>${f('inst','Instalaciones (para infancia)',val(t,'inst'))}${f('gar','Instalaciones con garantía',val(t,'gar'))}<div class="campo"><span>Infancia (máx. ${pct(TAR.infMax)})</span><span class="chip ${r.inf>TAR.infMax?'mal':'ok'}">${pct(r.inf)}</span></div>
+  ${t.modo==='planilla'?`<div class="campo"><span>Actividades para la meta</span><b>${r.act} de ${TAR.meta}</b></div>${chk('x2','× 2 validado por las gerencias')}${f('faltas','Inasistencias injustificadas',val(t,'faltas')||'')}${chk('memo','Memorándum o falta de conducta')}`:`${f('cod','Códigos ejecutados',val(t,'cod'))}<div class="campo"><span>Penalidad por infancia</span><b>${sol(r.penInf)}</b></div>`}
+  ${chk('cesado','Cesó antes de la fecha de pago')}</div>
+  <div><h3>Descuentos</h3><div class="campo"><label>Garantía de instalación anterior${garDef?` <span class="mut">(sugerido ${sol(garDef)})</span>`:''}</label>${num(t.id,'garAntM',e.garAntM!==undefined?e.garAntM:garDef)}</div>${f('penCli','Penalidad del cliente',val(t,'penCli')||'')}${f('prest','Préstamos',val(t,'prest')||'')}${f('alq','Alquileres',val(t,'alq')||'')}${f('perd','Pérdida',val(t,'perd')||'')}
+  <div class="campo"><b>Total descuentos</b><b>${sol(r.desc)}</b></div><div class="campo"><b>Neto a pagar</b><b>${sol(r.neto)}</b></div>${r.saldo?`<div class="campo"><span>Saldo para meses siguientes</span><b>${sol(r.saldo)}</b></div>`:''}</div>
+  <div><h3>Observaciones de la Torre</h3><p class="mut" style="margin:0">${esc(t.obs||'Sin observaciones.')}</p></div></div>`;
+}
+const COL=['var(--c1)','var(--c2)','var(--c3)'];
+const OCULTAS={};
+function barras(titulo,datos,series){
+  const W=480,lab=24+7*Math.max(10,...datos.map(d=>d.n.length)),y0=40,band=series.length>2?34:30,H=y0+datos.length*band+60;
+  const act=series.map((s,i)=>i).filter(i=>!OCULTAS[titulo+i]);const most=Math.max(1,...datos.flatMap(d=>act.map(i=>d.v[i]||0)));
+  const p=10**Math.floor(Math.log10(most/4)),step=p*[1,2,2.5,5,10].find(m=>m*p*4>=most),top=Math.ceil(most/step)*step,w=W-30-lab,x=v=>lab+w*Math.max(0,v)/top;
+  const n=Math.max(1,act.length),bar=Math.min(14,(band*0.8)/n-1);
+  let s=`<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="${esc(titulo)}" font-size="12"><text x="16" y="24" font-size="15" font-weight="600" fill="currentColor">${esc(titulo)}</text>`;
+  for(let t=0;t<=top+1e-9;t+=step)s+=`<line x1="${x(t)}" x2="${x(t)}" y1="${y0}" y2="${H-50}" stroke="${t?'var(--linea)':'var(--suave)'}"/><text x="${x(t)}" y="${H-36}" text-anchor="middle" fill="var(--suave)">S/ ${Math.round(t).toLocaleString('es-PE')}</text>`;
+  datos.forEach((d,j)=>{const gy=y0+j*band+(band-n*(bar+1))/2;s+=`<text x="${lab-8}" y="${y0+j*band+band/2+4}" text-anchor="end" fill="var(--suave)">${esc(d.n)}</text>`;
+    act.forEach((i,k)=>{const v=d.v[i]||0;if(v<=0)return;s+=`<rect x="${lab}" y="${gy+k*(bar+1)}" width="${x(v)-lab}" height="${bar}" rx="3" fill="${COL[i]}"><title>${esc(d.n)} · ${esc(series[i])}: ${sol(v)}</title></rect>`})});
+  let lx=16;series.forEach((nm,i)=>{const off=OCULTAS[titulo+i];s+=`<g data-serie="${esc(titulo+i)}" style="cursor:pointer" opacity="${off?0.4:1}"><rect x="${lx-4}" y="${H-24}" width="${30+7*nm.length}" height="22" fill="transparent"/><rect x="${lx}" y="${H-18}" width="10" height="10" rx="2" fill="${COL[i]}"/><text x="${lx+16}" y="${H-9}" fill="var(--suave)">${esc(nm)}</text></g>`;lx+=40+7*nm.length});
+  return s+'</svg><div class="mut">Pulsa la leyenda para ocultar o mostrar una serie.</div>';
+}
+function pintarTarifas(){
+  const fila=([k,n])=>`<tr><td>${n}</td><td class="n"><input type="number" min="0" step="any" data-t="planilla.${k}" value="${TAR.planilla[k]}"></td><td class="n"><input type="number" min="0" step="any" data-t="produccion.${k}" value="${TAR.produccion[k]}"></td></tr>`;
+  $('#tarCont').innerHTML=`<div class="dos"><table><thead><tr><th>Servicio</th><th class="n">Planilla (bono)</th><th class="n">Producción</th></tr></thead><tbody>${CONC.map(fila).join('')}</tbody></table>
+  <div><div class="campo"><label>Meta duplicadora de planilla (actividades)</label><input type="number" min="0" data-t="meta" value="${TAR.meta}"></div><div class="campo"><label>Infancia máxima (%)</label><input type="number" min="0" step="any" data-t="infMax" value="${TAR.infMax*100}"></div><div class="campo"><label>Penalidad de producción por código (S/)</label><input type="number" min="0" step="any" data-t="penCod" value="${TAR.penCod}"></div><div class="campo"><label>Inasistencias que quitan el bono</label><input type="number" min="0" data-t="faltasMax" value="${TAR.faltasMax}"></div>
+  <p class="mut">Fuente: ${esc(D.fuente)} Corte al ${fec(D.corte)}.</p></div></div>`;
+}
+
+/* ---------- Guardado local ---------- */
+function guardar(){try{localStorage.setItem(CLAVE_ED,JSON.stringify({ED,TAR}))}catch(e){}}
+function cargar(){try{const g=JSON.parse(localStorage.getItem(CLAVE_ED)||'null');if(g){ED=g.ED||{};TAR={...structuredClone(TAR0),...g.TAR}}}catch(e){}}
+
+/* ---------- Eventos ---------- */
+document.addEventListener('change',e=>{const el=e.target,d=el.dataset;
+  if(d.id&&d.k){const o=ED[d.id]||={};if(el.type==='checkbox')o[d.k]=el.checked;else if(el.value==='')delete o[d.k];else o[d.k]=+el.value;guardar();pintar();return}
+  if(d.t){const v=+el.value||0;if(d.t.includes('.')){const [a,b]=d.t.split('.');TAR[a][b]=v}else TAR[d.t]=d.t==='infMax'?v/100:v;guardar();pintar();return}});
+document.addEventListener('click',e=>{
+  const g=e.target.closest('[data-serie]');if(g){OCULTAS[g.dataset.serie]=!OCULTAS[g.dataset.serie];pintar();return}
+  if(e.target.closest('input,label,.det'))return;
+  const f=e.target.closest('tr.fila');if(f){ABIERTA=ABIERTA===f.dataset.f?null:f.dataset.f;pintar();return}
+  const b=e.target.closest('#seg button');if(b){FIL.m=b.dataset.m;document.querySelectorAll('#seg button').forEach(x=>x.classList.toggle('on',x===b));pintar()}});
+$('#buscar').addEventListener('input',e=>{FIL.q=e.target.value;pintar()});
+$('#reset').onclick=()=>{if(!confirm('¿Borrar todas las ediciones de este navegador y volver a los datos de la Torre?'))return;ED={};TAR=structuredClone(TAR0);guardar();pintarTarifas();pintar();toast('Valores de la Torre restablecidos')};
+$('#imprimir').onclick=()=>window.print();
+$('#csv').onclick=()=>{
+  const h=['Tecnico','Modalidad','Horizontal','Vertical','B2B','Sin clasificar','Averia sin cableado','Averia con cableado','Rutinas','Infancia %','Pago','Garantia anterior','Penalidad cliente','Penalidad infancia','Prestamos','Alquileres','Perdida','Total descuentos','Neto a pagar','Saldo','Estado'];
+  const rows=D.tecnicos.map(t=>{const r=calc(t);return [t.nombre,MODO[t.modo],...CONC.map(([k])=>r.c[k]),(100*r.inf).toFixed(1),r.pago,r.garAnt,r.penCli,r.penInf,r.prest,r.alq,r.perd,r.desc,r.neto,r.saldo,r.estado]});
+  const csv='﻿'+[h,...rows].map(r=>r.map(v=>{let s=String(v??'');if(/^[=+\-@]/.test(s))s="'"+s;return '"'+s.replace(/"/g,'""')+'"'}).join(';')).join('\r\n');
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download='liquidacion-'+D.corte+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)};
+
+/* ---------- Datos cifrados (datos.enc: AES-GCM, clave derivada con PBKDF2-SHA256) ---------- */
+const RECORDADA='mym.liquidacion.clave';
+const bytes=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+let ENC=null;
+async function abrir(clave){
+  const base=await crypto.subtle.importKey('raw',new TextEncoder().encode(clave),'PBKDF2',false,['deriveKey']);
+  const key=await crypto.subtle.deriveKey({name:'PBKDF2',salt:bytes(ENC.salt),iterations:ENC.it,hash:'SHA-256'},base,{name:'AES-GCM',length:256},false,['decrypt']);
+  D=JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:bytes(ENC.iv)},key,bytes(ENC.data))));
+  CLAVE_ED='mym.liquidacion.ediciones.'+D.corte;cargar();
+  $('#sub').textContent='M&M Telecomunicaciones · corte al '+fec(D.corte);
+  $('#bloqueo').hidden=true;$('#app').hidden=false;$('#salir').hidden=false;pintarTarifas();pintar();
+}
+$('#fClave').onsubmit=async e=>{e.preventDefault();$('#cMsg').textContent='Abriendo…';const k=$('#clave').value;
+  try{await abrir(k);if($('#recordar').checked)try{localStorage.setItem(RECORDADA,k)}catch(x){};$('#clave').value='';$('#cMsg').textContent=''}
+  catch(err){$('#cMsg').textContent=err&&err.name==='OperationError'?'Clave incorrecta.':'No se pudo abrir ('+(err.message||err)+').'}};
+$('#salir').onclick=()=>{try{localStorage.removeItem(RECORDADA)}catch(e){}location.reload()};
+(async()=>{
+  try{const r=await fetch('datos.enc',{cache:'no-store'});if(!r.ok)throw 0;ENC=await r.json()}catch(e){$('#cMsg').textContent='Aún no hay datos publicados.';return}
+  let g=null;try{g=localStorage.getItem(RECORDADA)}catch(e){}
+  if(g){try{await abrir(g)}catch(e){try{localStorage.removeItem(RECORDADA)}catch(x){}}}
+})();
+</script>
+</body>
+</html>
