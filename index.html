@@ -82,6 +82,7 @@ details summary{cursor:pointer;font-weight:600}
 <main id="app" hidden>
   <div class="kpis" id="kpis"></div>
   <div class="aviso" id="avisos"></div>
+  <div class="caja"><h2 style="margin:0 0 4px;font-size:18px">Penalidades de la política</h2><p class="mut" style="margin:0 0 6px">Marcadas se aplican según la política; desmarca una para no aplicarla a nadie. En cada técnico también puedes exonerarlo de la penalidad por infancia.</p><div id="reglas"></div></div>
   <div class="barra">
     <div class="seg" id="seg"><button data-m="" class="on">Todos</button><button data-m="planilla">Planilla</button><button data-m="produccion">Producción</button></div>
     <input type="search" id="buscar" placeholder="Buscar técnico" aria-label="Buscar técnico">
@@ -126,7 +127,9 @@ const corto=t=>{const p=t.split(',');if(p.length<2)return titulo(t);const ap=p[0
 function toast(t){const e=$('#toast');e.textContent=t;e.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>e.hidden=true,2600)}
 
 const CONC=[['hor','Horizontal'],['ver','Vertical'],['b2b','B2B o referido'],['sin','Sin clasificar'],['ave','Avería sin cableado'],['rec','Avería con cableado'],['rut','Rutinas']];
-const TAR0={planilla:{hor:5,ver:4,b2b:7,sin:0,ave:2,rec:3,rut:2},produccion:{hor:75,ver:65,b2b:85,sin:0,ave:25,rec:40,rut:25},meta:75,infMax:0.03,penCod:5,faltasMax:2};
+const TAR0={planilla:{hor:5,ver:4,b2b:7,sin:0,ave:2,rec:3,rut:2},produccion:{hor:75,ver:65,b2b:85,sin:0,ave:25,rec:40,rut:25},meta:75,infMax:0.03,penCod:5,faltasMax:2,reglas:{infPlan:true,faltas:true,memo:true,cese:true,infProd:true,garAnt:true,penCli:true}};
+/* Penalidades de las políticas que se pueden activar o desactivar */
+const REGLAS=[['infPlan','Planilla: sin bono si las averías de infancia superan el máximo','Bonos §6.4'],['faltas','Planilla: sin bono con inasistencias injustificadas','Bonos §10'],['memo','Planilla: sin bono con memorándum o falta de conducta','Bonos §8'],['infProd','Producción: penalidad por código si la infancia supera el máximo','Producción §5.4'],['cese','Sin pago si cesó antes de la fecha de pago','Bonos §6.2 · Producción §5.2'],['garAnt','Descontar la garantía de una instalación pagada antes','Bonos §6.7 · Producción §5.7'],['penCli','Descontar la penalidad del cliente','Bonos §9 · Producción §7 y §8']];
 const MODO={planilla:'Planilla',produccion:'Producción'};
 let D=null,ED={},TAR=structuredClone(TAR0),FIL={m:'',q:''},ABIERTA=null,CLAVE_ED='';
 
@@ -137,18 +140,19 @@ function calc(t){
   const bruto=CONC.reduce((s,[k])=>s+c[k]*(+tar[k]||0),0);
   const inst=+val(t,'inst')||0,gar=+val(t,'gar')||0,inf=inst?gar/inst:0,cod=+val(t,'cod')||0;
   const serv=CONC.reduce((s,[k])=>s+c[k],0),act=serv-c.rut;
-  const cesado=!!val(t,'cesado'),faltas=+val(t,'faltas')||0,memo=!!val(t,'memo'),x2v=!!val(t,'x2');
-  const e=ED[t.id]||{};
-  const garAnt=e.garAntM!==undefined?+e.garAntM||0:(t.garAnt?(+tar[t.garAnt]||0):0);
-  const penCli=+val(t,'penCli')||0,prest=+val(t,'prest')||0,alq=+val(t,'alq')||0,perd=+val(t,'perd')||0;
+  const R=TAR.reglas,e=ED[t.id]||{};
+  const cesado=R.cese&&!!val(t,'cesado'),faltas=+val(t,'faltas')||0,memo=!!val(t,'memo'),x2v=!!val(t,'x2');
+  const infAplica=!e.exInf&&inf>TAR.infMax;
+  const garAnt=!R.garAnt?0:e.garAntM!==undefined?+e.garAntM||0:(t.garAnt?(+tar[t.garAnt]||0):0);
+  const penCli=R.penCli?+val(t,'penCli')||0:0,prest=+val(t,'prest')||0,alq=+val(t,'alq')||0,perd=+val(t,'perd')||0;
   let pago=0,estado='',clase='ok',penInf=0,x2=false;
   if(t.modo==='planilla'){
-    const bloq=cesado?'Cesado':inf>TAR.infMax?'Infancia mayor al máximo':faltas>=TAR.faltasMax?'Inasistencias':memo?'Memorándum':'';
+    const bloq=cesado?'Cesado':R.infPlan&&infAplica?'Infancia mayor al máximo':R.faltas&&faltas>=TAR.faltasMax?'Inasistencias':R.memo&&memo?'Memorándum':'';
     x2=!bloq&&x2v&&act>=TAR.meta;
     pago=bloq?0:bruto*(x2?2:1);estado=bloq||(x2?'Cobra × 2':'Cobra');clase=bloq?'mal':'ok';
     if(!bloq&&act>=TAR.meta&&!x2v){estado='Meta: falta validar × 2';clase='ave'}
   }else{
-    penInf=inf>TAR.infMax?cod*TAR.penCod:0;
+    penInf=R.infProd&&infAplica?cod*TAR.penCod:0;
     pago=cesado?0:bruto;estado=cesado?'Cesado':penInf?'Cobra con penalidad de infancia':'Cobra';clase=cesado?'mal':penInf?'ave':'ok';
   }
   const otros=garAnt+penCli+penInf,desc=otros+prest+alq+perd;
@@ -198,7 +202,7 @@ function detalle(t,r){
   <div><h3>Servicios pagados</h3>${cant}<div class="campo"><b>Pago ${t.modo==='planilla'?'regular':''}</b><b>${sol(r.bruto)}</b></div>${r.x2?`<div class="campo"><b>Con × 2</b><b>${sol(r.pago)}</b></div>`:''}</div>
   <div><h3>Condiciones</h3>${f('inst','Instalaciones (para infancia)',val(t,'inst'))}${f('gar','Instalaciones con garantía',val(t,'gar'))}<div class="campo"><span>Infancia (máx. ${pct(TAR.infMax)})</span><span class="chip ${r.inf>TAR.infMax?'mal':'ok'}">${pct(r.inf)}</span></div>
   ${t.modo==='planilla'?`<div class="campo"><span>Actividades para la meta</span><b>${r.act} de ${TAR.meta}</b></div>${chk('x2','× 2 validado por las gerencias')}${f('faltas','Inasistencias injustificadas',val(t,'faltas')||'')}${chk('memo','Memorándum o falta de conducta')}`:`${f('cod','Códigos ejecutados',val(t,'cod'))}<div class="campo"><span>Penalidad por infancia</span><b>${sol(r.penInf)}</b></div>`}
-  ${chk('cesado','Cesó antes de la fecha de pago')}</div>
+  ${chk('exInf','Exonerar de la penalidad por infancia')}${chk('cesado','Cesó antes de la fecha de pago')}</div>
   <div><h3>Descuentos</h3><div class="campo"><label>Garantía de instalación anterior${garDef?` <span class="mut">(sugerido ${sol(garDef)})</span>`:''}</label>${num(t.id,'garAntM',e.garAntM!==undefined?e.garAntM:garDef)}</div>${f('penCli','Penalidad del cliente',val(t,'penCli')||'')}${f('prest','Préstamos',val(t,'prest')||'')}${f('alq','Alquileres',val(t,'alq')||'')}${f('perd','Pérdida',val(t,'perd')||'')}
   <div class="campo"><b>Total descuentos</b><b>${sol(r.desc)}</b></div><div class="campo"><b>Neto a pagar</b><b>${sol(r.neto)}</b></div>${r.saldo?`<div class="campo"><span>Saldo para meses siguientes</span><b>${sol(r.saldo)}</b></div>`:''}</div>
   <div><h3>Observaciones de la Torre</h3><p class="mut" style="margin:0">${esc(t.obs||'Sin observaciones.')}</p></div></div>`;
@@ -226,11 +230,13 @@ function pintarTarifas(){
 
 /* ---------- Guardado local ---------- */
 function guardar(){try{localStorage.setItem(CLAVE_ED,JSON.stringify({ED,TAR}))}catch(e){}}
-function cargar(){try{const g=JSON.parse(localStorage.getItem(CLAVE_ED)||'null');if(g){ED=g.ED||{};TAR={...structuredClone(TAR0),...g.TAR}}}catch(e){}}
+function cargar(){try{const g=JSON.parse(localStorage.getItem(CLAVE_ED)||'null');if(g){ED=g.ED||{};TAR={...structuredClone(TAR0),...g.TAR};TAR.reglas={...TAR0.reglas,...(g.TAR||{}).reglas}}}catch(e){}}
+function pintarReglas(){$('#reglas').innerHTML=REGLAS.map(([k,t,s])=>`<label class="campo" style="grid-template-columns:auto 1fr auto"><input type="checkbox" data-regla="${k}" ${TAR.reglas[k]?'checked':''}><span>${esc(t)}</span><span class="chip ${TAR.reglas[k]?'ok':'mal'}">${TAR.reglas[k]?'Se aplica':'Desactivada'} · ${esc(s)}</span></label>`).join('')}
 
 /* ---------- Eventos ---------- */
 document.addEventListener('change',e=>{const el=e.target,d=el.dataset;
   if(d.id&&d.k){const o=ED[d.id]||={};if(el.type==='checkbox')o[d.k]=el.checked;else if(el.value==='')delete o[d.k];else o[d.k]=+el.value;guardar();pintar();return}
+  if(d.regla){TAR.reglas[d.regla]=el.checked;guardar();pintarReglas();pintar();toast((el.checked?'Se aplica: ':'Desactivada: ')+REGLAS.find(r=>r[0]===d.regla)[1]);return}
   if(d.t){const v=+el.value||0;if(d.t.includes('.')){const [a,b]=d.t.split('.');TAR[a][b]=v}else TAR[d.t]=d.t==='infMax'?v/100:v;guardar();pintar();return}});
 document.addEventListener('click',e=>{
   const g=e.target.closest('[data-serie]');if(g){OCULTAS[g.dataset.serie]=!OCULTAS[g.dataset.serie];pintar();return}
@@ -238,7 +244,7 @@ document.addEventListener('click',e=>{
   const f=e.target.closest('tr.fila');if(f){ABIERTA=ABIERTA===f.dataset.f?null:f.dataset.f;pintar();return}
   const b=e.target.closest('#seg button');if(b){FIL.m=b.dataset.m;document.querySelectorAll('#seg button').forEach(x=>x.classList.toggle('on',x===b));pintar()}});
 $('#buscar').addEventListener('input',e=>{FIL.q=e.target.value;pintar()});
-$('#reset').onclick=()=>{if(!confirm('¿Borrar todas las ediciones de este navegador y volver a los datos de la Torre?'))return;ED={};TAR=structuredClone(TAR0);guardar();pintarTarifas();pintar();toast('Valores de la Torre restablecidos')};
+$('#reset').onclick=()=>{if(!confirm('¿Borrar todas las ediciones de este navegador y volver a los datos de la Torre?'))return;ED={};TAR=structuredClone(TAR0);guardar();pintarTarifas();pintarReglas();pintar();toast('Valores de la Torre restablecidos')};
 $('#imprimir').onclick=()=>window.print();
 $('#csv').onclick=()=>{
   const h=['Tecnico','Modalidad','Horizontal','Vertical','B2B','Sin clasificar','Averia sin cableado','Averia con cableado','Rutinas','Infancia %','Pago','Garantia anterior','Penalidad cliente','Penalidad infancia','Prestamos','Alquileres','Perdida','Total descuentos','Neto a pagar','Saldo','Estado'];
@@ -256,7 +262,7 @@ async function abrir(clave){
   D=JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:bytes(ENC.iv)},key,bytes(ENC.data))));
   CLAVE_ED='mym.liquidacion.ediciones.'+D.corte;cargar();
   $('#sub').textContent='M&M Telecomunicaciones · corte al '+fec(D.corte);
-  $('#bloqueo').hidden=true;$('#app').hidden=false;$('#salir').hidden=false;pintarTarifas();pintar();
+  $('#bloqueo').hidden=true;$('#app').hidden=false;$('#salir').hidden=false;pintarTarifas();pintarReglas();pintar();
 }
 $('#fClave').onsubmit=async e=>{e.preventDefault();$('#cMsg').textContent='Abriendo…';const k=$('#clave').value;
   try{await abrir(k);if($('#recordar').checked)try{localStorage.setItem(RECORDADA,k)}catch(x){};$('#clave').value='';$('#cMsg').textContent=''}
