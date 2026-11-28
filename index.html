@@ -127,20 +127,23 @@ const corto=t=>{const p=t.split(',');if(p.length<2)return titulo(t);const ap=p[0
 function toast(t){const e=$('#toast');e.textContent=t;e.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>e.hidden=true,2600)}
 
 const CONC=[['hor','Horizontal'],['ver','Vertical'],['b2b','B2B o referido'],['ave','Avería sin cableado'],['rec','Avería con cableado'],['rut','Rutinas']];
-const TAR0={ver:'2026-11-28b',planilla:{hor:5,ver:4,b2b:7,sin:5,ave:2,rec:3,rut:2},produccion:{hor:75,ver:65,b2b:85,sin:75,ave:25,rec:40,rut:25},meta:75,infMax:0.03,penCod:5,faltasMax:2,reglas:{x2:true,infPlan:true,faltas:true,memo:true,cese:true,infProd:true,garAnt:true,penCli:true}};
+const TAR0={ver:'2026-11-28b',planilla:{hor:5,ver:4,b2b:7,sin:5,ave:2,rec:3,rut:2},produccion:{hor:75,ver:65,b2b:85,sin:75,ave:25,rec:40,rut:25},meta:75,infMax:0.03,penCod:5,faltasMax:2,reglas:{acta:true,x2:true,infPlan:true,faltas:true,memo:true,cese:true,infProd:true,garAnt:true,penCli:true}};
 /* Penalidades de las políticas que se pueden activar o desactivar */
-const REGLAS=[['x2','Planilla: multiplicador × 2 al llegar a la meta de actividades (todas, con validación)','Bonos §5'],['infPlan','Planilla: sin bono si las averías de infancia superan el máximo','Bonos §6.4'],['faltas','Planilla: sin bono con inasistencias injustificadas','Bonos §10'],['memo','Planilla: sin bono con memorándum o falta de conducta','Bonos §8'],['infProd','Producción: penalidad por código si la infancia supera el máximo','Producción §5.4'],['cese','Sin pago si cesó antes de la fecha de pago','Bonos §6.2 · Producción §5.2'],['garAnt','Descontar la garantía de una instalación pagada antes','Bonos §6.7 · Producción §5.7'],['penCli','Descontar la penalidad del cliente','Bonos §9 · Producción §7 y §8']];
+const REGLAS=[['acta','Exigir foto de acta: sin acta no se paga (sí cuenta para la meta)','Bonos §6.6 · Producción §5.6'],['x2','Planilla: multiplicador × 2 al llegar a la meta de actividades realizadas (con validación)','Bonos §5'],['infPlan','Planilla: sin bono si las averías de infancia superan el máximo','Bonos §6.4'],['faltas','Planilla: sin bono con inasistencias injustificadas','Bonos §10'],['memo','Planilla: sin bono con memorándum o falta de conducta','Bonos §8'],['infProd','Producción: penalidad por código si la infancia supera el máximo','Producción §5.4'],['cese','Sin pago si cesó antes de la fecha de pago','Bonos §6.2 · Producción §5.2'],['garAnt','Descontar la garantía de una instalación pagada antes','Bonos §6.7 · Producción §5.7'],['penCli','Descontar la penalidad del cliente','Bonos §9 · Producción §7 y §8']];
 const MODO={planilla:'Planilla',produccion:'Producción'};
 let D=null,ED={},TAR=structuredClone(TAR0),FIL={m:'',q:''},ABIERTA=null,CLAVE_ED='';
 
 /* ---------- Cálculo ---------- */
 const val=(t,k)=>{const e=ED[t.id]||{};return e[k]!==undefined?e[k]:(t[k]!==undefined?t[k]:0)};
 function calc(t){
-  const tar=TAR[t.modo],c={};for(const [k] of CONC)c[k]=+val(t,k)||0;
+  const R=TAR.reglas,e=ED[t.id]||{};
+  /* Órdenes sin foto de acta: no se pagan mientras la regla de acta (§6.6 / §5.6) esté activa */
+  const tar=TAR[t.modo],c={},sa=t.sinActa||{};for(const [k] of CONC)c[k]=(+val(t,k)||0)+(R.acta?0:(+sa[k]||0));
+  const nSinActa=Object.values(sa).reduce((s,v)=>s+v,0);
   const bruto=CONC.reduce((s,[k])=>s+c[k]*(+tar[k]||0),0);
   const inst=+val(t,'inst')||0,gar=+val(t,'gar')||0,inf=inst?gar/inst:0,cod=+val(t,'cod')||0;
-  const serv=CONC.reduce((s,[k])=>s+c[k],0),act=serv; /* La meta de planilla cuenta todas las actividades, rutinas incluidas (decidido el 28/11) */
-  const R=TAR.reglas,e=ED[t.id]||{};
+  /* La meta de planilla cuenta todas las actividades realizadas en el período según la Torre (decidido el 28/11) */
+  const serv=CONC.reduce((s,[k])=>s+c[k],0),act=e.real!==undefined?+e.real||0:(t.real!==undefined?t.real:serv);
   const cesado=R.cese&&!!val(t,'cesado'),faltas=+val(t,'faltas')||0,memo=!!val(t,'memo'),x2v=!!val(t,'x2');
   const infAplica=!e.exInf&&inf>TAR.infMax;
   const garAnt=!R.garAnt?0:e.garAntM!==undefined?+e.garAntM||0:(t.garAnt?(+tar[t.garAnt]||0):0);
@@ -159,7 +162,7 @@ function calc(t){
   const neto=cesado?0:Math.max(0,pago-desc),saldo=cesado?0:Math.max(0,desc-pago);
   if(!cesado&&pago>0&&neto===0){estado='Descuentos cubren el pago';clase='ave'}
   if(!pago&&!cesado&&clase==='ok'){estado='Sin pago';clase='neu'}
-  return {c,bruto,pago,inst,gar,inf,cod,serv,act,garAnt,penCli,penInf,prest,alq,perd,otros,desc,neto,saldo,estado,clase,x2,cesado,faltas,memo,x2v};
+  return {nSinActa,c,bruto,pago,inst,gar,inf,cod,serv,act,garAnt,penCli,penInf,prest,alq,perd,otros,desc,neto,saldo,estado,clase,x2,cesado,faltas,memo,x2v};
 }
 
 /* ---------- Vista ---------- */
@@ -201,7 +204,8 @@ function detalle(t,r){
   return `<div class="det">
   <div><h3>Servicios pagados</h3>${cant}<div class="campo"><b>Pago ${t.modo==='planilla'?'regular':''}</b><b>${sol(r.bruto)}</b></div>${r.x2?`<div class="campo"><b>Con × 2</b><b>${sol(r.pago)}</b></div>`:''}</div>
   <div><h3>Condiciones</h3>${f('inst','Instalaciones (para infancia)',val(t,'inst'))}${f('gar','Instalaciones con garantía',val(t,'gar'))}<div class="campo"><span>Infancia (máx. ${pct(TAR.infMax)})</span><span class="chip ${r.inf>TAR.infMax?'mal':'ok'}">${pct(r.inf)}</span></div>
-  ${t.modo==='planilla'?`<div class="campo"><span>Actividades para la meta</span><b>${r.act} de ${TAR.meta}</b></div>${chk('x2','× 2 validado por las gerencias')}${f('faltas','Inasistencias injustificadas',val(t,'faltas')||'')}${chk('memo','Memorándum o falta de conducta')}`:`${f('cod','Códigos ejecutados',val(t,'cod'))}<div class="campo"><span>Penalidad por infancia</span><b>${sol(r.penInf)}</b></div>`}
+  ${t.modo==='planilla'?`${f('real',`Actividades realizadas (meta ${TAR.meta}): ${r.act>=TAR.meta?'llega':'faltan '+(TAR.meta-r.act)}`,r.act)}${chk('x2','× 2 validado por las gerencias')}${f('faltas','Inasistencias injustificadas',val(t,'faltas')||'')}${chk('memo','Memorándum o falta de conducta')}`:`${f('cod','Códigos ejecutados',val(t,'cod'))}<div class="campo"><span>Penalidad por infancia</span><b>${sol(r.penInf)}</b></div>`}
+  ${r.nSinActa?`<div class="campo"><span>Órdenes sin foto de acta en la Torre</span><span class="chip ${TAR.reglas.acta?'mal':'ok'}">${r.nSinActa} · ${TAR.reglas.acta?'no se pagan':'se pagan'}</span></div>`:''}
   ${chk('exInf','Exonerar de la penalidad por infancia')}${chk('cesado','Cesó antes de la fecha de pago')}</div>
   <div><h3>Descuentos</h3><div class="campo"><label>Garantía de instalación anterior${garDef?` <span class="mut">(sugerido ${sol(garDef)})</span>`:''}</label>${num(t.id,'garAntM',e.garAntM!==undefined?e.garAntM:garDef)}</div>${f('penCli','Penalidad del cliente',val(t,'penCli')||'')}${f('prest','Préstamos',val(t,'prest')||'')}${f('alq','Alquileres',val(t,'alq')||'')}${f('perd','Pérdida',val(t,'perd')||'')}
   <div class="campo"><b>Total descuentos</b><b>${sol(r.desc)}</b></div><div class="campo"><b>Neto a pagar</b><b>${sol(r.neto)}</b></div>${r.saldo?`<div class="campo"><span>Saldo para meses siguientes</span><b>${sol(r.saldo)}</b></div>`:''}</div>
