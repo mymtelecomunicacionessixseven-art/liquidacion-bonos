@@ -107,7 +107,7 @@ details summary{cursor:pointer;font-weight:600}
   </div>
   <details class="caja"><summary>Cómo se calcula</summary>
     <ul class="mut">
-      <li><b>Planilla</b> (política de bonificaciones): bono por servicio. Sin bono si las averías de infancia superan el máximo, con 2 o más inasistencias injustificadas, memorándum o cese. Con la meta de actividades (instalaciones + averías, sin rutinas) y la validación de las gerencias, el bono va × 2.</li>
+      <li><b>Planilla</b> (política de bonificaciones): bono por servicio. Sin bono si las averías de infancia superan el máximo, con 2 o más inasistencias injustificadas, memorándum o cese. Con la meta de actividades (todas: instalaciones, averías y rutinas) y la validación de las gerencias, el bono va × 2.</li>
       <li><b>Producción</b> (política de pago por producción): pago por servicio, sin multiplicador. Si la infancia supera el máximo, penalidad por cada código ejecutado en el período.</li>
       <li>No se pagan: instalación con garantía en 30 días y la atención de esa garantía, servicios sin foto de acta (rutinas exentas), OS repetidas y tipos fuera de la tabla. Ver el detalle de cada técnico.</li>
       <li>Neto = pago − (garantía de instalación anterior + penalidad del cliente + préstamos + alquileres + pérdida [+ penalidad por infancia]). Lo que no alcanza queda como saldo para meses siguientes.</li>
@@ -129,7 +129,7 @@ function toast(t){const e=$('#toast');e.textContent=t;e.hidden=false;clearTimeou
 const CONC=[['hor','Horizontal'],['ver','Vertical'],['b2b','B2B o referido'],['ave','Avería sin cableado'],['rec','Avería con cableado'],['rut','Rutinas']];
 const TAR0={ver:'2026-11-28b',planilla:{hor:5,ver:4,b2b:7,sin:5,ave:2,rec:3,rut:2},produccion:{hor:75,ver:65,b2b:85,sin:75,ave:25,rec:40,rut:25},meta:75,infMax:0.03,penCod:5,faltasMax:2,reglas:{x2:true,infPlan:true,faltas:true,memo:true,cese:true,infProd:true,garAnt:true,penCli:true}};
 /* Penalidades de las políticas que se pueden activar o desactivar */
-const REGLAS=[['x2','Planilla: multiplicador × 2 al llegar a la meta de actividades (con validación)','Bonos §5'],['infPlan','Planilla: sin bono si las averías de infancia superan el máximo','Bonos §6.4'],['faltas','Planilla: sin bono con inasistencias injustificadas','Bonos §10'],['memo','Planilla: sin bono con memorándum o falta de conducta','Bonos §8'],['infProd','Producción: penalidad por código si la infancia supera el máximo','Producción §5.4'],['cese','Sin pago si cesó antes de la fecha de pago','Bonos §6.2 · Producción §5.2'],['garAnt','Descontar la garantía de una instalación pagada antes','Bonos §6.7 · Producción §5.7'],['penCli','Descontar la penalidad del cliente','Bonos §9 · Producción §7 y §8']];
+const REGLAS=[['x2','Planilla: multiplicador × 2 al llegar a la meta de actividades (todas, con validación)','Bonos §5'],['infPlan','Planilla: sin bono si las averías de infancia superan el máximo','Bonos §6.4'],['faltas','Planilla: sin bono con inasistencias injustificadas','Bonos §10'],['memo','Planilla: sin bono con memorándum o falta de conducta','Bonos §8'],['infProd','Producción: penalidad por código si la infancia supera el máximo','Producción §5.4'],['cese','Sin pago si cesó antes de la fecha de pago','Bonos §6.2 · Producción §5.2'],['garAnt','Descontar la garantía de una instalación pagada antes','Bonos §6.7 · Producción §5.7'],['penCli','Descontar la penalidad del cliente','Bonos §9 · Producción §7 y §8']];
 const MODO={planilla:'Planilla',produccion:'Producción'};
 let D=null,ED={},TAR=structuredClone(TAR0),FIL={m:'',q:''},ABIERTA=null,CLAVE_ED='';
 
@@ -139,7 +139,7 @@ function calc(t){
   const tar=TAR[t.modo],c={};for(const [k] of CONC)c[k]=+val(t,k)||0;
   const bruto=CONC.reduce((s,[k])=>s+c[k]*(+tar[k]||0),0);
   const inst=+val(t,'inst')||0,gar=+val(t,'gar')||0,inf=inst?gar/inst:0,cod=+val(t,'cod')||0;
-  const serv=CONC.reduce((s,[k])=>s+c[k],0),act=serv-c.rut;
+  const serv=CONC.reduce((s,[k])=>s+c[k],0),act=serv; /* La meta de planilla cuenta todas las actividades, rutinas incluidas (decidido el 28/11) */
   const R=TAR.reglas,e=ED[t.id]||{};
   const cesado=R.cese&&!!val(t,'cesado'),faltas=+val(t,'faltas')||0,memo=!!val(t,'memo'),x2v=!!val(t,'x2');
   const infAplica=!e.exInf&&inf>TAR.infMax;
@@ -224,7 +224,7 @@ function barras(titulo,datos,series){
 function pintarTarifas(){
   const fila=([k,n])=>`<tr><td>${n}</td><td class="n"><input type="number" min="0" step="any" data-t="planilla.${k}" value="${TAR.planilla[k]}"></td><td class="n"><input type="number" min="0" step="any" data-t="produccion.${k}" value="${TAR.produccion[k]}"></td></tr>`;
   $('#tarCont').innerHTML=`<div class="dos"><table><thead><tr><th>Servicio</th><th class="n">Planilla (bono)</th><th class="n">Producción</th></tr></thead><tbody>${CONC.map(fila).join('')}</tbody></table>
-  <div><div class="campo"><label>Meta duplicadora de planilla (actividades)</label><input type="number" min="0" data-t="meta" value="${TAR.meta}"></div><div class="campo"><label>Infancia máxima (%)</label><input type="number" min="0" step="any" data-t="infMax" value="${TAR.infMax*100}"></div><div class="campo"><label>Penalidad de producción por código (S/)</label><input type="number" min="0" step="any" data-t="penCod" value="${TAR.penCod}"></div><div class="campo"><label>Inasistencias que quitan el bono</label><input type="number" min="0" data-t="faltasMax" value="${TAR.faltasMax}"></div>
+  <div><div class="campo"><label>Meta duplicadora de planilla (todas las actividades)</label><input type="number" min="0" data-t="meta" value="${TAR.meta}"></div><div class="campo"><label>Infancia máxima (%)</label><input type="number" min="0" step="any" data-t="infMax" value="${TAR.infMax*100}"></div><div class="campo"><label>Penalidad de producción por código (S/)</label><input type="number" min="0" step="any" data-t="penCod" value="${TAR.penCod}"></div><div class="campo"><label>Inasistencias que quitan el bono</label><input type="number" min="0" data-t="faltasMax" value="${TAR.faltasMax}"></div>
   <p class="mut">Fuente: ${esc(D.fuente)} Corte al ${fec(D.corte)}.</p></div></div>`;
 }
 
