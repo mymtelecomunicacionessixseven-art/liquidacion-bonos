@@ -94,11 +94,16 @@ details summary{cursor:pointer;font-weight:600}
     <tfoot id="pie"></tfoot>
   </table></div>
   <p class="mut" style="margin:0">Las casillas amarillas se editan aquí mismo. Pulsa un técnico para ver y editar cantidades, condiciones y el resto de descuentos. Los cambios se guardan en este navegador.</p>
+  <div class="caja">
+    <h2 style="margin:0 0 4px;font-size:18px">Detalle del cálculo por tipo de servicio</h2>
+    <p class="mut" style="margin:0 0 8px">Cada casilla muestra cantidad × valor por servicio y, debajo, el subtotal. Solo cuentan los servicios válidos (completos, con acta y sin garantía). Luego se aplican el × 2, la penalidad por infancia y los descuentos.</p>
+    <div class="tw"><table id="detServ"></table></div>
+  </div>
+  <details class="caja" id="tarifas" open><summary>Valores usados en el cálculo (editables)</summary><div id="tarCont"></div></details>
   <div class="dos">
     <div class="caja"><div id="g1"></div></div>
     <div class="caja"><div id="g2"></div></div>
   </div>
-  <details class="caja" id="tarifas"><summary>Tarifas y parámetros (editables)</summary><div id="tarCont"></div></details>
   <details class="caja"><summary>Cómo se calcula</summary>
     <ul class="mut">
       <li><b>Planilla</b> (política de bonificaciones): bono por servicio. Sin bono si las averías de infancia superan el máximo, con 2 o más inasistencias injustificadas, memorándum o cese. Con la meta de actividades (instalaciones + averías, sin rutinas) y la validación de las gerencias, el bono va × 2.</li>
@@ -169,14 +174,25 @@ function pintar(){
     return `<tr class="fila${ab?' abierta':''}" data-f="${esc(t.id)}"><td><b>${esc(corto(t.nombre))}</b></td><td><span class="chip ${t.modo==='planilla'?'neu':'ave'}">${MODO[t.modo]}</span></td><td class="n">${r.serv}</td><td class="n">${pct(r.inf)}</td><td class="n">${sol(r.pago)}</td><td class="n">${num(t.id,'prest',val(t,'prest')||'')}</td><td class="n">${num(t.id,'alq',val(t,'alq')||'')}</td><td class="n">${num(t.id,'perd',val(t,'perd')||'')}</td><td class="n">${sol(r.otros)}</td><td class="n"><b>${sol(r.neto)}</b>${r.saldo?`<div class="mut">Saldo ${sol(r.saldo)}</div>`:''}</td><td><span class="chip ${r.clase}">${esc(r.estado)}</span></td></tr>`+(ab?`<tr><td colspan="11" style="padding:0">${detalle(t,r)}</td></tr>`:'')}).join('')||'<tr><td colspan="11">Ningún técnico con ese filtro.</td></tr>';
   const S=k=>vis.reduce((s,x)=>s+x.r[k],0);
   $('#pie').innerHTML=`<tr><td colspan="4"><b>Total (${vis.length})</b></td><td class="n"><b>${sol(S('pago'))}</b></td><td class="n">${sol(S('prest'))}</td><td class="n">${sol(S('alq'))}</td><td class="n">${sol(S('perd'))}</td><td class="n">${sol(S('otros'))}</td><td class="n"><b>${sol(S('neto'))}</b></td><td></td></tr>`;
+  $('#detServ').innerHTML=detalleServicios(vis);
   $('#g1').innerHTML=barras('Neto a pagar por técnico',vis.map(x=>({n:corto(x.t.nombre),v:[x.r.pago,x.r.desc,x.r.neto]})),['Pago','Descuentos','Neto']);
   const tipos=[['Garantía de instalación anterior','garAnt'],['Penalidad del cliente','penCli'],['Penalidad por infancia','penInf'],['Préstamos','prest'],['Alquileres','alq'],['Pérdida','perd']];
   $('#g2').innerHTML=barras('Descuentos por tipo',tipos.map(([n,k])=>({n,v:[vis.filter(x=>x.t.modo==='planilla').reduce((s,x)=>s+x.r[k],0),vis.filter(x=>x.t.modo==='produccion').reduce((s,x)=>s+x.r[k],0)]})),['Planilla','Producción']);
 }
+function detalleServicios(vis){
+  const celda=(c,v)=>c?`<td class="n"><div class="mut">${c} × ${sol(v)}</div><b>${sol(c*v)}</b></td>`:'<td class="n mut">—</td>';
+  const m=x=>x?`<td class="n">${sol(x)}</td>`:'<td class="n mut">—</td>';
+  const cab=`<thead><tr><th>Técnico</th>${CONC.map(([,n])=>`<th class="n">${n}</th>`).join('')}<th class="n">Pago regular</th><th class="n">Factor</th><th class="n">Pago</th><th class="n">Penalidad infancia</th><th class="n">Garantía anterior</th><th class="n">Penalidad cliente</th><th class="n">Préstamos</th><th class="n">Alquileres</th><th class="n">Pérdida</th><th class="n">Neto</th></tr></thead>`;
+  const cuerpo=vis.map(({t,r})=>{const tar=TAR[t.modo],f=r.pago===0&&r.bruto>0?'× 0':r.x2?'× 2':'× 1';
+    return `<tr><td><b>${esc(corto(t.nombre))}</b><div class="mut">${MODO[t.modo]}</div></td>${CONC.map(([k])=>celda(r.c[k],+tar[k]||0)).join('')}<td class="n">${sol(r.bruto)}</td><td class="n"><span class="chip ${f==='× 0'?'mal':f==='× 2'?'ok':'neu'}" title="${esc(r.estado)}">${f}</span></td><td class="n">${sol(r.pago)}</td>${m(r.penInf)}${m(r.garAnt)}${m(r.penCli)}${m(r.prest)}${m(r.alq)}${m(r.perd)}<td class="n"><b>${sol(r.neto)}</b></td></tr>`}).join('');
+  const S=k=>vis.reduce((s,x)=>s+x.r[k],0),SC=k=>vis.reduce((s,x)=>s+x.r.c[k],0),SM=k=>vis.reduce((s,x)=>s+x.r.c[k]*(+TAR[x.t.modo][k]||0),0);
+  const pie=`<tfoot><tr><td><b>Total</b></td>${CONC.map(([k])=>`<td class="n"><div class="mut">${SC(k)} serv.</div><b>${sol(SM(k))}</b></td>`).join('')}<td class="n"><b>${sol(S('bruto'))}</b></td><td></td><td class="n"><b>${sol(S('pago'))}</b></td>${['penInf','garAnt','penCli','prest','alq','perd'].map(k=>`<td class="n">${sol(S(k))}</td>`).join('')}<td class="n"><b>${sol(S('neto'))}</b></td></tr></tfoot>`;
+  return cab+'<tbody>'+cuerpo+'</tbody>'+pie;
+}
 function detalle(t,r){
   const tar=TAR[t.modo],chk=(k,et)=>`<div class="campo"><label for="c_${k}">${et}</label><input type="checkbox" id="c_${k}" data-id="${esc(t.id)}" data-k="${k}" ${val(t,k)?'checked':''}></div>`;
   const f=(k,et,v)=>`<div class="campo"><label>${et}</label>${num(t.id,k,v)}</div>`;
-  const cant=CONC.map(([k,n])=>`<div class="campo"><label>${n} <span class="mut">× ${sol(tar[k])}</span></label>${num(t.id,k,val(t,k),1)}</div>`).join('');
+  const cant=CONC.map(([k,n])=>`<div class="campo"><label>${n} <span class="mut">× ${sol(tar[k])} = ${sol(r.c[k]*(+tar[k]||0))}</span></label>${num(t.id,k,val(t,k),1)}</div>`).join('');
   const garDef=t.garAnt?(+tar[t.garAnt]||0):0,e=ED[t.id]||{};
   return `<div class="det">
   <div><h3>Servicios pagados</h3>${cant}<div class="campo"><b>Pago ${t.modo==='planilla'?'regular':''}</b><b>${sol(r.bruto)}</b></div>${r.x2?`<div class="campo"><b>Con × 2</b><b>${sol(r.pago)}</b></div>`:''}</div>
