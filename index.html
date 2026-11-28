@@ -90,7 +90,7 @@ details summary{cursor:pointer;font-weight:600}
     <span id="acciones"><button id="csv">Descargar CSV</button> <button id="imprimir">Imprimir</button> <button id="reset">Restablecer datos de la Torre</button></span>
   </div>
   <div class="tw"><table>
-    <thead><tr><th>Técnico</th><th title="Marca para no aplicarle a este técnico la penalidad por averías de infancia">Exonerar</th><th>Modalidad</th><th class="n" title="Órdenes completadas en la Torre en el período (cuentan para la meta)">Realizadas</th><th class="n" title="Servicios que se pagan: todos los realizados (garantías solo si la regla de garantías está desmarcada)">Pagados</th><th class="n">Infancia</th><th class="n">Bruto</th><th class="n">Préstamos</th><th class="n">Alquileres</th><th class="n">Pérdida</th><th class="n">Otros desc.</th><th class="n">Neto a pagar</th><th>Estado</th></tr></thead>
+    <thead><tr><th>Técnico</th><th title="Marca para no aplicarle a este técnico la penalidad por averías de infancia">Exonerar</th><th>Modalidad</th><th class="n" title="Órdenes completadas en la Torre en el período (cuentan para la meta)">Realizadas</th><th class="n" title="Servicios que se pagan: todos los realizados">Pagados</th><th class="n">Infancia</th><th class="n">Bruto</th><th class="n">Préstamos</th><th class="n">Alquileres</th><th class="n">Pérdida</th><th class="n">Otros desc.</th><th class="n">Neto a pagar</th><th>Estado</th></tr></thead>
     <tbody id="tabla"></tbody>
     <tfoot id="pie"></tfoot>
   </table></div>
@@ -109,7 +109,7 @@ details summary{cursor:pointer;font-weight:600}
     <ul class="mut">
       <li><b>Planilla</b> (política de bonificaciones): bono por servicio. Sin bono si las averías de infancia superan el máximo, con 2 o más inasistencias injustificadas, memorándum o cese. Con la meta de actividades (todas: instalaciones, averías y rutinas) y la validación de las gerencias, el bono va × 2.</li>
       <li><b>Producción</b> (política de pago por producción): pago por servicio, sin multiplicador. Si la infancia supera el máximo, penalidad por cada código ejecutado en el período.</li>
-      <li>Desde el 28/11 se pagan todas las órdenes completadas: también las sin foto de acta y las instalaciones con garantía y su atención (salvo que marques la regla de garantías). Traslados y cambios de equipo se pagan con su tarifa en "Valores usados en el cálculo".</li>
+      <li>Desde el 28/11 se pagan todas las órdenes completadas: también las sin foto de acta y las instalaciones con garantía y su atención (cláusulas de acta y de exclusión por garantía eliminadas). Traslados y cambios de equipo se pagan con su tarifa en "Valores usados en el cálculo".</li>
       <li>Neto = pago − (garantía de instalación anterior + penalidad del cliente + préstamos + alquileres + pérdida [+ penalidad por infancia]). Lo que no alcanza queda como saldo para meses siguientes.</li>
     </ul>
   </details>
@@ -127,9 +127,9 @@ const corto=t=>{const p=t.split(',');if(p.length<2)return titulo(t);const ap=p[0
 function toast(t){const e=$('#toast');e.textContent=t;e.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>e.hidden=true,2600)}
 
 const CONC=[['hor','Horizontal'],['ver','Vertical'],['b2b','B2B o referido'],['ave','Avería sin cableado'],['rec','Avería con cableado'],['rut','Rutinas'],['te','Traslado externo'],['ti','Traslado interno'],['ce','Cambio de equipo']];
-const TAR0={ver:'2026-11-28d',planilla:{hor:5,ver:4,b2b:7,sin:5,ave:2,rec:3,rut:2,te:4,ti:2,ce:2},produccion:{hor:75,ver:65,b2b:85,sin:75,ave:25,rec:40,rut:25,te:40,ti:25,ce:25},meta:75,infMax:0.03,penCod:5,faltasMax:2,reglas:{gar:false,x2:true,infPlan:true,faltas:true,memo:true,cese:true,infProd:true,garAnt:true,penCli:true}};
+const TAR0={ver:'2026-11-28d',planilla:{hor:5,ver:4,b2b:7,sin:5,ave:2,rec:3,rut:2,te:4,ti:2,ce:2},produccion:{hor:75,ver:65,b2b:85,sin:75,ave:25,rec:40,rut:25,te:40,ti:25,ce:25},meta:75,infMax:0.03,penCod:5,faltasMax:2,reglas:{x2:true,infPlan:true,faltas:true,memo:true,cese:true,infProd:true,garAnt:true,penCli:true}};
 /* Penalidades de las políticas que se pueden activar o desactivar */
-const REGLAS=[['gar','Excluir del pago la instalación con garantía en 30 días y su atención (desmarcada: se pagan todas las completadas)','Bonos §6.7 · Producción §5.7'],['x2','Planilla: multiplicador × 2 al llegar a la meta de actividades realizadas (con validación)','Bonos §5'],['infPlan','Planilla: sin bono si las averías de infancia superan el máximo','Bonos §6.4'],['faltas','Planilla: sin bono con inasistencias injustificadas','Bonos §10'],['memo','Planilla: sin bono con memorándum o falta de conducta','Bonos §8'],['infProd','Producción: penalidad por código si la infancia supera el máximo','Producción §5.4'],['cese','Sin pago si cesó antes de la fecha de pago','Bonos §6.2 · Producción §5.2'],['garAnt','Descontar la garantía de una instalación pagada antes','Bonos §6.7 · Producción §5.7'],['penCli','Descontar la penalidad del cliente','Bonos §9 · Producción §7 y §8']];
+const REGLAS=[['x2','Planilla: multiplicador × 2 al llegar a la meta de actividades realizadas (con validación)','Bonos §5'],['infPlan','Planilla: sin bono si las averías de infancia superan el máximo','Bonos §6.4'],['faltas','Planilla: sin bono con inasistencias injustificadas','Bonos §10'],['memo','Planilla: sin bono con memorándum o falta de conducta','Bonos §8'],['infProd','Producción: penalidad por código si la infancia supera el máximo','Producción §5.4'],['cese','Sin pago si cesó antes de la fecha de pago','Bonos §6.2 · Producción §5.2'],['garAnt','Descontar la garantía de una instalación pagada antes','Bonos §6.7 · Producción §5.7'],['penCli','Descontar la penalidad del cliente','Bonos §9 · Producción §7 y §8']];
 const MODO={planilla:'Planilla',produccion:'Producción'};
 let D=null,ED={},TAR=structuredClone(TAR0),FIL={m:'',q:''},ABIERTA=null,CLAVE_ED='';
 
@@ -138,8 +138,8 @@ const val=(t,k)=>{const e=ED[t.id]||{};return e[k]!==undefined?e[k]:(t[k]!==unde
 function calc(t){
   const R=TAR.reglas,e=ED[t.id]||{};
   /* Cláusula de foto de acta eliminada el 28/11: las órdenes completadas sin acta también se pagan */
-  /* 28/11: se pagan todas las completadas. Las garantías (§6.7) solo se excluyen si esa regla está marcada; traslados y cambios van a su tarifa */
-  const tar=TAR[t.modo],c={},sa=t.sinActa||{},gr=t.garantia||{};for(const [k] of CONC)c[k]=(+val(t,k)||0)+(+sa[k]||0)+(R.gar?0:(+gr[k]||0));
+  /* 28/11: se pagan todas las completadas. Cláusulas de acta y de exclusión por garantía eliminadas; traslados y cambios van a su tarifa */
+  const tar=TAR[t.modo],c={},sa=t.sinActa||{},gr=t.garantia||{};for(const [k] of CONC)c[k]=(+val(t,k)||0)+(+sa[k]||0)+(+gr[k]||0);
   const nSinActa=Object.values(sa).reduce((s,v)=>s+v,0);
   const bruto=CONC.reduce((s,[k])=>s+c[k]*(+tar[k]||0),0);
   const inst=+val(t,'inst')||0,gar=+val(t,'gar')||0,inf=inst?gar/inst:0,cod=+val(t,'cod')||0;
