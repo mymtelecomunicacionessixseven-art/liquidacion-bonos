@@ -107,7 +107,7 @@ details summary{cursor:pointer;font-weight:600}
   </div>
   <details class="caja"><summary>Cómo se calcula</summary>
     <ul class="mut">
-      <li><b>Planilla</b> (política de bonificaciones): bono por servicio. Sin bono si las averías de infancia superan el máximo, con 2 o más inasistencias injustificadas, memorándum o cese. Con la meta de actividades (todas: instalaciones, averías y rutinas) y la validación de las gerencias, el bono va × 2.</li>
+      <li><b>Planilla</b> (política de bonificaciones): bono por servicio. Sin bono si las averías de infancia superan el máximo, con 2 o más inasistencias injustificadas, memorándum o cese. Con la meta de actividades (todas: instalaciones, averías y rutinas), el bono va × 2 automáticamente.</li>
       <li><b>Producción</b> (política de pago por producción): pago por servicio, sin multiplicador. Si la infancia supera el máximo, penalidad por cada código ejecutado en el período.</li>
       <li>Desde el 28/11 se pagan todas las órdenes completadas: también las sin foto de acta y las instalaciones con garantía y su atención (cláusulas de acta y de exclusión por garantía eliminadas). Traslados y cambios de equipo se pagan con su tarifa en "Valores usados en el cálculo".</li>
       <li>Neto = pago − (garantía de instalación anterior + penalidad del cliente + préstamos + alquileres + pérdida [+ penalidad por infancia]). Lo que no alcanza queda como saldo para meses siguientes.</li>
@@ -129,7 +129,7 @@ function toast(t){const e=$('#toast');e.textContent=t;e.hidden=false;clearTimeou
 const CONC=[['hor','Horizontal'],['ver','Vertical'],['b2b','B2B o referido'],['ave','Avería sin cableado'],['rec','Avería con cableado'],['rut','Rutinas'],['te','Traslado externo'],['ti','Traslado interno'],['ce','Cambio de equipo']];
 const TAR0={ver:'2026-11-28d',planilla:{hor:5,ver:4,b2b:7,sin:5,ave:2,rec:3,rut:2,te:4,ti:2,ce:2},produccion:{hor:75,ver:65,b2b:85,sin:75,ave:25,rec:40,rut:25,te:40,ti:25,ce:25},meta:75,infMax:0.03,penCod:5,faltasMax:2,reglas:{x2:true,infPlan:true,faltas:true,memo:true,cese:true,infProd:true,garAnt:true,penCli:true}};
 /* Penalidades de las políticas que se pueden activar o desactivar */
-const REGLAS=[['x2','Planilla: multiplicador × 2 al llegar a la meta de actividades realizadas (con validación)','Bonos §5'],['infPlan','Planilla: sin bono si las averías de infancia superan el máximo','Bonos §6.4'],['faltas','Planilla: sin bono con inasistencias injustificadas','Bonos §10'],['memo','Planilla: sin bono con memorándum o falta de conducta','Bonos §8'],['infProd','Producción: penalidad por código si la infancia supera el máximo','Producción §5.4'],['cese','Sin pago si cesó antes de la fecha de pago','Bonos §6.2 · Producción §5.2'],['penCli','Descontar la penalidad del cliente','Bonos §9 · Producción §7 y §8']];
+const REGLAS=[['x2','Planilla: multiplicador × 2 al llegar a la meta de actividades realizadas (automático, sin validación)','Bonos §5'],['infPlan','Planilla: sin bono si las averías de infancia superan el máximo','Bonos §6.4'],['faltas','Planilla: sin bono con inasistencias injustificadas','Bonos §10'],['memo','Planilla: sin bono con memorándum o falta de conducta','Bonos §8'],['infProd','Producción: penalidad por código si la infancia supera el máximo','Producción §5.4'],['cese','Sin pago si cesó antes de la fecha de pago','Bonos §6.2 · Producción §5.2'],['penCli','Descontar la penalidad del cliente','Bonos §9 · Producción §7 y §8']];
 const MODO={planilla:'Planilla',produccion:'Producción'};
 let D=null,ED={},TAR=structuredClone(TAR0),FIL={m:'',q:''},ABIERTA=null,CLAVE_ED='';
 
@@ -152,9 +152,9 @@ function calc(t){
   let pago=0,estado='',clase='ok',penInf=0,x2=false;
   if(t.modo==='planilla'){
     const bloq=cesado?'Cesado':R.infPlan&&infAplica?'Infancia mayor al máximo':R.faltas&&faltas>=TAR.faltasMax?'Inasistencias':R.memo&&memo?'Memorándum':'';
-    x2=!bloq&&R.x2&&x2v&&act>=TAR.meta;
+    /* 28/11: el × 2 ya no requiere validación de las gerencias; se aplica al llegar a la meta */
+    x2=!bloq&&R.x2&&act>=TAR.meta;
     pago=bloq?0:bruto*(x2?2:1);estado=bloq||(x2?'Cobra × 2':'Cobra');clase=bloq?'mal':'ok';
-    if(!bloq&&R.x2&&act>=TAR.meta&&!x2v){estado='Meta: falta validar × 2';clase='ave'}
   }else{
     penInf=R.infProd&&infAplica?cod*TAR.penCod:0;
     pago=cesado?0:bruto;estado=cesado?'Cesado':penInf?'Cobra con penalidad de infancia':'Cobra';clase=cesado?'mal':penInf?'ave':'ok';
@@ -205,7 +205,7 @@ function detalle(t,r){
   return `<div class="det">
   <div><h3>Servicios pagados</h3>${cant}<div class="campo"><b>Pago ${t.modo==='planilla'?'regular':''}</b><b>${sol(r.bruto)}</b></div>${r.x2?`<div class="campo"><b>Con × 2</b><b>${sol(r.pago)}</b></div>`:''}</div>
   <div><h3>Condiciones</h3>${f('inst','Instalaciones (para infancia)',val(t,'inst'))}${f('gar','Instalaciones con garantía',val(t,'gar'))}<div class="campo"><span>Infancia (máx. ${pct(TAR.infMax)})</span><span class="chip ${r.inf>TAR.infMax?'mal':'ok'}">${pct(r.inf)}</span></div>
-  ${t.modo==='planilla'?`${f('real',`Actividades realizadas (meta ${TAR.meta}): ${r.act>=TAR.meta?'llega':'faltan '+(TAR.meta-r.act)}`,r.act)}${chk('x2','× 2 validado por las gerencias')}${f('faltas','Inasistencias injustificadas',val(t,'faltas')||'')}${chk('memo','Memorándum o falta de conducta')}`:`${f('cod','Códigos ejecutados',val(t,'cod'))}<div class="campo"><span>Penalidad por infancia</span><b>${sol(r.penInf)}</b></div>`}
+  ${t.modo==='planilla'?`${f('real',`Actividades realizadas (meta ${TAR.meta}): ${r.act>=TAR.meta?'llega':'faltan '+(TAR.meta-r.act)}`,r.act)}${f('faltas','Inasistencias injustificadas',val(t,'faltas')||'')}${chk('memo','Memorándum o falta de conducta')}`:`${f('cod','Códigos ejecutados',val(t,'cod'))}<div class="campo"><span>Penalidad por infancia</span><b>${sol(r.penInf)}</b></div>`}
   ${r.nSinActa?`<div class="campo"><span>Órdenes sin foto de acta en la Torre (ya incluidas en el pago)</span><span class="chip neu">${r.nSinActa}</span></div>`:''}
   ${chk('exInf','Exonerar de la penalidad por infancia')}${chk('cesado','Cesó antes de la fecha de pago')}</div>
   <div><h3>Descuentos</h3>${f('penCli','Penalidad del cliente',val(t,'penCli')||'')}${f('prest','Préstamos',val(t,'prest')||'')}${f('alq','Alquileres',val(t,'alq')||'')}${f('perd','Pérdida',val(t,'perd')||'')}
