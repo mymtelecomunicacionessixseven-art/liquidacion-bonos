@@ -127,9 +127,9 @@ const corto=t=>{const p=t.split(',');if(p.length<2)return titulo(t);const ap=p[0
 function toast(t){const e=$('#toast');e.textContent=t;e.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>e.hidden=true,2600)}
 
 const CONC=[['hor','Horizontal'],['ver','Vertical'],['b2b','B2B o referido'],['ave','Avería sin cableado'],['rec','Avería con cableado'],['rut','Rutinas']];
-const TAR0={ver:'2026-11-28b',planilla:{hor:5,ver:4,b2b:7,sin:5,ave:2,rec:3,rut:2},produccion:{hor:75,ver:65,b2b:85,sin:75,ave:25,rec:40,rut:25},meta:75,infMax:0.03,penCod:5,faltasMax:2,reglas:{infPlan:true,faltas:true,memo:true,cese:true,infProd:true,garAnt:true,penCli:true}};
+const TAR0={ver:'2026-11-28b',planilla:{hor:5,ver:4,b2b:7,sin:5,ave:2,rec:3,rut:2},produccion:{hor:75,ver:65,b2b:85,sin:75,ave:25,rec:40,rut:25},meta:75,infMax:0.03,penCod:5,faltasMax:2,reglas:{x2:true,infPlan:true,faltas:true,memo:true,cese:true,infProd:true,garAnt:true,penCli:true}};
 /* Penalidades de las políticas que se pueden activar o desactivar */
-const REGLAS=[['infPlan','Planilla: sin bono si las averías de infancia superan el máximo','Bonos §6.4'],['faltas','Planilla: sin bono con inasistencias injustificadas','Bonos §10'],['memo','Planilla: sin bono con memorándum o falta de conducta','Bonos §8'],['infProd','Producción: penalidad por código si la infancia supera el máximo','Producción §5.4'],['cese','Sin pago si cesó antes de la fecha de pago','Bonos §6.2 · Producción §5.2'],['garAnt','Descontar la garantía de una instalación pagada antes','Bonos §6.7 · Producción §5.7'],['penCli','Descontar la penalidad del cliente','Bonos §9 · Producción §7 y §8']];
+const REGLAS=[['x2','Planilla: multiplicador × 2 al llegar a la meta de actividades (con validación)','Bonos §5'],['infPlan','Planilla: sin bono si las averías de infancia superan el máximo','Bonos §6.4'],['faltas','Planilla: sin bono con inasistencias injustificadas','Bonos §10'],['memo','Planilla: sin bono con memorándum o falta de conducta','Bonos §8'],['infProd','Producción: penalidad por código si la infancia supera el máximo','Producción §5.4'],['cese','Sin pago si cesó antes de la fecha de pago','Bonos §6.2 · Producción §5.2'],['garAnt','Descontar la garantía de una instalación pagada antes','Bonos §6.7 · Producción §5.7'],['penCli','Descontar la penalidad del cliente','Bonos §9 · Producción §7 y §8']];
 const MODO={planilla:'Planilla',produccion:'Producción'};
 let D=null,ED={},TAR=structuredClone(TAR0),FIL={m:'',q:''},ABIERTA=null,CLAVE_ED='';
 
@@ -148,9 +148,9 @@ function calc(t){
   let pago=0,estado='',clase='ok',penInf=0,x2=false;
   if(t.modo==='planilla'){
     const bloq=cesado?'Cesado':R.infPlan&&infAplica?'Infancia mayor al máximo':R.faltas&&faltas>=TAR.faltasMax?'Inasistencias':R.memo&&memo?'Memorándum':'';
-    x2=!bloq&&x2v&&act>=TAR.meta;
+    x2=!bloq&&R.x2&&x2v&&act>=TAR.meta;
     pago=bloq?0:bruto*(x2?2:1);estado=bloq||(x2?'Cobra × 2':'Cobra');clase=bloq?'mal':'ok';
-    if(!bloq&&act>=TAR.meta&&!x2v){estado='Meta: falta validar × 2';clase='ave'}
+    if(!bloq&&R.x2&&act>=TAR.meta&&!x2v){estado='Meta: falta validar × 2';clase='ave'}
   }else{
     penInf=R.infProd&&infAplica?cod*TAR.penCod:0;
     pago=cesado?0:bruto;estado=cesado?'Cesado':penInf?'Cobra con penalidad de infancia':'Cobra';clase=cesado?'mal':penInf?'ave':'ok';
