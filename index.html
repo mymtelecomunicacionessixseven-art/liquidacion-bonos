@@ -126,7 +126,7 @@ const titulo=s=>String(s).toLowerCase().replace(/(^|[\s,])(\p{L})/gu,(m,a,b)=>a+
 const corto=t=>{const p=t.split(',');if(p.length<2)return titulo(t);const ap=p[0].trim().split(' '),no=p[1].trim().split(' ')[0];const a=ap[0].length<=3&&ap[1]?ap[0]+' '+ap[1]:ap[0];return titulo(no+' '+a)};
 function toast(t){const e=$('#toast');e.textContent=t;e.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>e.hidden=true,2600)}
 
-const CONC=[['hor','Horizontal'],['ver','Vertical'],['b2b','B2B o referido'],['sin','Sin clasificar (como horizontal)'],['ave','Avería sin cableado'],['rec','Avería con cableado'],['rut','Rutinas']];
+const CONC=[['hor','Horizontal'],['ver','Vertical'],['b2b','B2B o referido'],['ave','Avería sin cableado'],['rec','Avería con cableado'],['rut','Rutinas']];
 const TAR0={ver:'2026-11-28b',planilla:{hor:5,ver:4,b2b:7,sin:5,ave:2,rec:3,rut:2},produccion:{hor:75,ver:65,b2b:85,sin:75,ave:25,rec:40,rut:25},meta:75,infMax:0.03,penCod:5,faltasMax:2,reglas:{infPlan:true,faltas:true,memo:true,cese:true,infProd:true,garAnt:true,penCli:true}};
 /* Penalidades de las políticas que se pueden activar o desactivar */
 const REGLAS=[['infPlan','Planilla: sin bono si las averías de infancia superan el máximo','Bonos §6.4'],['faltas','Planilla: sin bono con inasistencias injustificadas','Bonos §10'],['memo','Planilla: sin bono con memorándum o falta de conducta','Bonos §8'],['infProd','Producción: penalidad por código si la infancia supera el máximo','Producción §5.4'],['cese','Sin pago si cesó antes de la fecha de pago','Bonos §6.2 · Producción §5.2'],['garAnt','Descontar la garantía de una instalación pagada antes','Bonos §6.7 · Producción §5.7'],['penCli','Descontar la penalidad del cliente','Bonos §9 · Producción §7 y §8']];
@@ -170,8 +170,8 @@ function pintar(){
   const tot=m=>todos.filter(x=>!m||x.t.modo===m).reduce((s,x)=>s+x.r.neto,0);
   const desc=todos.reduce((s,x)=>s+x.r.desc,0),cob=todos.filter(x=>x.r.neto>0).length;
   $('#kpis').innerHTML=[[sol(tot('')),'Total neto a pagar'],[sol(tot('planilla')),'Planilla · '+fec(D.periodos.planilla[0])+' al '+fec(D.periodos.planilla[1])],[sol(tot('produccion')),'Producción · '+fec(D.periodos.produccion[0])+' al '+fec(D.periodos.produccion[1])],[sol(desc),'Descuentos y penalidades'],[cob+' de '+todos.length,'Técnicos que cobran']].map(([b,s])=>`<div class="kpi"><b>${b}</b><span>${esc(s)}</span></div>`).join('');
-  const sinCl=todos.reduce((s,x)=>s+x.r.c.sin,0),av=[];
-  if(sinCl)av.push(`<b>${sinCl} instalaciones sin clasificar</b> (la Torre no dice si son horizontales o verticales) se pagan como horizontales: planilla ${sol(TAR.planilla.sin)}, producción ${sol(TAR.produccion.sin)}. Si alguna es vertical, pásala a su columna en el técnico.`);
+  const sinCl=D.tecnicos.reduce((s,t)=>s+(t.sinOrig||0),0),av=[];
+  if(sinCl)av.push(`<b>${sinCl} instalaciones sin clasificar</b> (la Torre no dice si son horizontales o verticales) están sumadas en Horizontal. Si alguna es vertical, pásala de Horizontal a Vertical en el técnico.`);
   av.push('Registra a mano lo que la Torre no trae: códigos observados, inasistencias, memorándums y penalidades del cliente.');
   $('#avisos').innerHTML='<ul>'+av.map(a=>'<li>'+a+'</li>').join('')+'</ul>';
   $('#tabla').innerHTML=vis.map(({t,r})=>{const ab=ABIERTA===t.id;
@@ -247,7 +247,7 @@ $('#buscar').addEventListener('input',e=>{FIL.q=e.target.value;pintar()});
 $('#reset').onclick=()=>{if(!confirm('¿Borrar todas las ediciones de este navegador y volver a los datos de la Torre?'))return;ED={};TAR=structuredClone(TAR0);guardar();pintarTarifas();pintarReglas();pintar();toast('Valores de la Torre restablecidos')};
 $('#imprimir').onclick=()=>window.print();
 $('#csv').onclick=()=>{
-  const h=['Tecnico','Modalidad','Horizontal','Vertical','B2B','Sin clasificar','Averia sin cableado','Averia con cableado','Rutinas','Infancia %','Pago','Garantia anterior','Penalidad cliente','Penalidad infancia','Prestamos','Alquileres','Perdida','Total descuentos','Neto a pagar','Saldo','Estado'];
+  const h=['Tecnico','Modalidad',...CONC.map(([,n])=>n),'Infancia %','Pago','Garantia anterior','Penalidad cliente','Penalidad infancia','Prestamos','Alquileres','Perdida','Total descuentos','Neto a pagar','Saldo','Estado'];
   const rows=D.tecnicos.map(t=>{const r=calc(t);return [t.nombre,MODO[t.modo],...CONC.map(([k])=>r.c[k]),(100*r.inf).toFixed(1),r.pago,r.garAnt,r.penCli,r.penInf,r.prest,r.alq,r.perd,r.desc,r.neto,r.saldo,r.estado]});
   const csv='﻿'+[h,...rows].map(r=>r.map(v=>{let s=String(v??'');if(/^[=+\-@]/.test(s))s="'"+s;return '"'+s.replace(/"/g,'""')+'"'}).join(';')).join('\r\n');
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download='liquidacion-'+D.corte+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)};
@@ -260,6 +260,8 @@ async function abrir(clave){
   const base=await crypto.subtle.importKey('raw',new TextEncoder().encode(clave),'PBKDF2',false,['deriveKey']);
   const key=await crypto.subtle.deriveKey({name:'PBKDF2',salt:bytes(ENC.salt),iterations:ENC.it,hash:'SHA-256'},base,{name:'AES-GCM',length:256},false,['decrypt']);
   D=JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:bytes(ENC.iv)},key,bytes(ENC.data))));
+  /* Decidido el 28/11: las instalaciones sin clasificar (sin horizontal ni vertical en la Torre) se suman a horizontal */
+  for(const t of D.tecnicos){t.sinOrig=t.sin||0;t.hor=(t.hor||0)+t.sinOrig;delete t.sin;if(t.garAnt==='sin')t.garAnt='hor';t.obs=(t.obs||'').replace(/sin clasificar/g,'horizontal (sin clasificar en la Torre)')}
   CLAVE_ED='mym.liquidacion.ediciones.'+D.corte;cargar();
   $('#sub').textContent='M&M Telecomunicaciones · corte al '+fec(D.corte);
   $('#bloqueo').hidden=true;$('#app').hidden=false;$('#salir').hidden=false;pintarTarifas();pintarReglas();pintar();
