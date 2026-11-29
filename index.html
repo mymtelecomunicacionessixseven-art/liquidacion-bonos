@@ -11,6 +11,14 @@
 @media (prefers-color-scheme:dark){:root{--bg:#10171e;--panel:#18222c;--tinta:#e8eef3;--suave:#9dacba;--linea:#2e3b47;--azul:#6eb0f2;--azul-t:#1a3147;--ok:#6fd39a;--ok-t:#163426;--mal:#f3968f;--mal-t:#3c1c1a;--ave:#e9c26a;--ave-t:#37290e;--cab:#0c2f55;--edit:#2a2610;color-scheme:dark}}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
+.caja.zonaDoc{border:2px solid var(--ok);background:var(--ok-t)}
+.zonaDoc h2{color:var(--ok)}
+.cargaDoc{margin-top:10px;border:2px dashed var(--ok);border-radius:8px;padding:8px 12px;background:var(--panel)}
+.cargaDoc summary{color:var(--ok);font-size:16px}
+.cargaDoc button.pri{background:var(--ok);border-color:var(--ok)}
+.subirDoc{display:inline-block;margin-left:4px;padding:0 6px;border-radius:10px;background:var(--ok);color:#fff;font-size:11px;text-decoration:none;text-transform:none}
+.docOk{color:var(--ok);font-size:12px;font-weight:600}
+
 body{margin:0;background:var(--bg);color:var(--tinta);font:15px/1.45 'Segoe UI',system-ui,Arial,sans-serif;font-variant-numeric:tabular-nums}
 header{background:var(--cab);color:#fff;padding:14px max(16px,env(safe-area-inset-left));display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center}
 header img{height:38px;background:#fff;border-radius:6px;padding:3px}
@@ -104,7 +112,7 @@ details summary{cursor:pointer;font-weight:600}
     <span id="acciones"><button id="csv">Descargar CSV</button> <button id="imprimir">Imprimir</button> <button id="reset">Restablecer datos de la Torre</button></span>
   </div>
   <div class="tw"><table>
-    <thead><tr><th>Técnico</th><th title="Marca para no aplicarle a este técnico la penalidad por averías de infancia">Exonerar</th><th>Modalidad</th><th class="n" title="Órdenes completadas en la Torre en el período (cuentan para la meta)">Realizadas</th><th class="n" title="Servicios que se pagan: todos los realizados">Pagados</th><th class="n">Infancia</th><th class="n">Bruto</th><th class="n">Préstamos</th><th class="n">Alquileres</th><th class="n">Pérdida</th><th class="n">Herramientas</th><th class="n">Otros desc.</th><th class="n">Neto a pagar</th><th>Estado</th></tr></thead>
+    <thead><tr><th>Técnico</th><th title="Marca para no aplicarle a este técnico la penalidad por averías de infancia">Exonerar</th><th>Modalidad</th><th class="n" title="Órdenes completadas en la Torre en el período (cuentan para la meta)">Realizadas</th><th class="n" title="Servicios que se pagan: todos los realizados">Pagados</th><th class="n">Infancia</th><th class="n">Bruto</th><th class="n">Préstamos</th><th class="n">Alquileres</th><th class="n">Pérdida <a href="#docsCaja" class="subirDoc" title="Subir documento de pérdida">+ doc.</a></th><th class="n">Herramientas</th><th class="n">Otros desc.</th><th class="n">Neto a pagar</th><th>Estado</th></tr></thead>
     <tbody id="tabla"></tbody>
     <tfoot id="pie"></tfoot>
   </table></div>
@@ -116,11 +124,11 @@ details summary{cursor:pointer;font-weight:600}
     <div class="barraSup" id="detBarra"><div></div></div>
     <div class="tw detFijo" id="detCaja"><table id="detServ"></table></div>
   </div>
-  <div class="caja" id="docsCaja">
+  <div class="caja zonaDoc" id="docsCaja">
     <h2 style="margin:0 0 4px;font-size:18px">Documentos de pérdida</h2>
     <p class="mut" style="margin:0 0 8px">Notificaciones de descuento por pérdida de herramientas o materiales. Se descuenta en "Pérdida" la cuota cuya fecha cae dentro del período del técnico y hasta la fecha de pago (<span id="docPago"></span>).</p>
     <div class="tw"><table id="docsTabla"></table></div>
-    <details style="margin-top:10px"><summary>Cargar documento de pérdida</summary>
+    <details class="cargaDoc" open><summary>⬆ Subir documento de pérdida (PDF y cronograma)</summary>
       <form id="fDoc" class="det" style="background:none;padding:10px 0 0">
         <div><label class="campo"><span>Técnico</span><select id="dTec" required></select></label>
           <label class="campo"><span>N.º de documento</span><input id="dNum" required placeholder="ND-2026-012"></label>
@@ -180,7 +188,7 @@ function calc(t){
   const cesado=R.cese&&!!val(t,'cesado'),faltas=+val(t,'faltas')||0,memo=!!val(t,'memo'),x2v=!!val(t,'x2');
   const infAplica=!e.exInf&&inf>TAR.infMax;
   const garAnt=0; /* §6.7 sin efecto desde el 28/11/2026: ya no se descuenta la garantía de una instalación pagada antes */
-  const penCli=R.penCli?+val(t,'penCli')||0:0,prest=+val(t,'prest')||0,alq=+val(t,'alq')||0,perdMan=+val(t,'perd')||0,perdDoc=cuotasDoc(t).monto,perd=perdMan+perdDoc,herr=+val(t,'herr')||0;
+  const penCli=R.penCli?+val(t,'penCli')||0:0,prest=+val(t,'prest')||0,alq=+val(t,'alq')||0,perdDoc=cuotasDoc(t).monto,perd=e.perd!==undefined?+e.perd||0:perdDoc,perdMan=perd,herr=+val(t,'herr')||0;
   let pago=0,estado='',clase='ok',penInf=0,x2=false;
   if(t.modo==='planilla'){
     const bloq=cesado?'Cesado':R.infPlan&&infAplica?'Infancia mayor al máximo':R.faltas&&faltas>=TAR.faltasMax?'Inasistencias':R.memo&&memo?'Memorándum':'';
@@ -211,7 +219,7 @@ function pintar(){
   av.push('Registra a mano lo que la Torre no trae: códigos observados, inasistencias, memorándums y penalidades del cliente.');
   $('#avisos').innerHTML='<ul>'+av.map(a=>'<li>'+a+'</li>').join('')+'</ul>';
   $('#tabla').innerHTML=vis.map(({t,r})=>{const ab=ABIERTA===t.id;
-    return `<tr class="fila${ab?' abierta':''}" data-f="${esc(t.id)}"><td><b>${esc(corto(t.nombre))}</b></td><td style="white-space:nowrap"><label class="mut" title="No aplicarle a este técnico la penalidad por averías de infancia"><input type="checkbox" data-id="${esc(t.id)}" data-k="exInf" ${val(t,'exInf')?'checked':''}> Infancia</label></td><td><span class="chip ${t.modo==='planilla'?'neu':'ave'}">${MODO[t.modo]}</span></td><td class="n">${r.act}</td><td class="n"><b>${r.serv}</b>${r.act>r.serv?`<div class="mut">${r.act-r.serv} no se pagan</div>`:''}</td><td class="n">${pct(r.inf)}</td><td class="n">${sol(r.pago)}</td><td class="n">${num(t.id,'prest',val(t,'prest')||'')}</td><td class="n">${num(t.id,'alq',val(t,'alq')||'')}</td><td class="n">${num(t.id,'perd',val(t,'perd')||'')}${r.perdDoc?`<div class="mut" title="Cuota de documento de pérdida que vence en el período">+ ${sol(r.perdDoc)} doc.</div>`:''}</td><td class="n">${num(t.id,'herr',val(t,'herr')||'')}</td><td class="n">${sol(r.otros)}</td><td class="n"><b>${sol(r.neto)}</b>${r.saldo?`<div class="mut">Saldo ${sol(r.saldo)}</div>`:''}</td><td><span class="chip ${r.clase}">${esc(r.estado)}</span></td></tr>`+(ab?`<tr><td colspan="14" style="padding:0">${detalle(t,r)}</td></tr>`:'')}).join('')||'<tr><td colspan="14">Ningún técnico con ese filtro.</td></tr>';
+    return `<tr class="fila${ab?' abierta':''}" data-f="${esc(t.id)}"><td><b>${esc(corto(t.nombre))}</b></td><td style="white-space:nowrap"><label class="mut" title="No aplicarle a este técnico la penalidad por averías de infancia"><input type="checkbox" data-id="${esc(t.id)}" data-k="exInf" ${val(t,'exInf')?'checked':''}> Infancia</label></td><td><span class="chip ${t.modo==='planilla'?'neu':'ave'}">${MODO[t.modo]}</span></td><td class="n">${r.act}</td><td class="n"><b>${r.serv}</b>${r.act>r.serv?`<div class="mut">${r.act-r.serv} no se pagan</div>`:''}</td><td class="n">${pct(r.inf)}</td><td class="n">${sol(r.pago)}</td><td class="n">${num(t.id,'prest',val(t,'prest')||'')}</td><td class="n">${num(t.id,'alq',val(t,'alq')||'')}</td><td class="n">${num(t.id,'perd',r.perd||'')}${r.perdDoc?`<div class="docOk" title="Cuota de documento de pérdida que vence en el período">doc. ${sol(r.perdDoc)}</div>`:''}</td><td class="n">${num(t.id,'herr',val(t,'herr')||'')}</td><td class="n">${sol(r.otros)}</td><td class="n"><b>${sol(r.neto)}</b>${r.saldo?`<div class="mut">Saldo ${sol(r.saldo)}</div>`:''}</td><td><span class="chip ${r.clase}">${esc(r.estado)}</span></td></tr>`+(ab?`<tr><td colspan="14" style="padding:0">${detalle(t,r)}</td></tr>`:'')}).join('')||'<tr><td colspan="14">Ningún técnico con ese filtro.</td></tr>';
   const S=k=>vis.reduce((s,x)=>s+x.r[k],0);
   $('#pie').innerHTML=`<tr><td colspan="3"><b>Total (${vis.length})</b></td><td class="n"><b>${S('act')}</b></td><td class="n"><b>${S('serv')}</b></td><td></td><td class="n"><b>${sol(S('pago'))}</b></td><td class="n">${sol(S('prest'))}</td><td class="n">${sol(S('alq'))}</td><td class="n">${sol(S('perd'))}</td><td class="n">${sol(S('herr'))}</td><td class="n">${sol(S('otros'))}</td><td class="n"><b>${sol(S('neto'))}</b></td><td></td></tr>`;
   $('#detServ').innerHTML=detalleServicios(vis);ajustarBarra();pintarDocs();
@@ -248,7 +256,7 @@ function detalle(t,r){
   ${t.modo==='planilla'?`${f('real',`Actividades realizadas (meta ${TAR.meta}): ${r.act>=TAR.meta?'llega':'faltan '+(TAR.meta-r.act)}`,r.act)}${f('faltas','Inasistencias injustificadas',val(t,'faltas')||'')}${chk('memo','Memorándum o falta de conducta')}`:`${f('cod','Códigos ejecutados',val(t,'cod'))}<div class="campo"><span>Penalidad por infancia</span><b>${sol(r.penInf)}</b></div>`}
   ${r.nSinActa?`<div class="campo"><span>Órdenes sin foto de acta en la Torre (ya incluidas en el pago)</span><span class="chip neu">${r.nSinActa}</span></div>`:''}
   ${chk('exInf','Exonerar de la penalidad por infancia')}${chk('cesado','Cesó antes de la fecha de pago')}</div>
-  <div><h3>Descuentos</h3>${f('penCli','Penalidad del cliente',val(t,'penCli')||'')}${f('prest','Préstamos',val(t,'prest')||'')}${f('alq','Alquileres',val(t,'alq')||'')}${f('perd','Pérdida (otros, manual)',val(t,'perd')||'')}${r.perdDoc?`<div class="campo"><span>Pérdida por documento (cuota del período)</span><b>${sol(r.perdDoc)}</b></div>`:''}${f('herr','Herramientas',val(t,'herr')||'')}
+  <div><h3>Descuentos</h3>${f('penCli','Penalidad del cliente',val(t,'penCli')||'')}${f('prest','Préstamos',val(t,'prest')||'')}${f('alq','Alquileres',val(t,'alq')||'')}${f('perd',r.perdDoc?`Pérdida (cuota de documento ${sol(r.perdDoc)})`:'Pérdida',r.perd||'')}${f('herr','Herramientas',val(t,'herr')||'')}
   <div class="campo"><b>Total descuentos</b><b>${sol(r.desc)}</b></div><div class="campo"><b>Neto a pagar</b><b>${sol(r.neto)}</b></div>${r.saldo?`<div class="campo"><span>Saldo para meses siguientes</span><b>${sol(r.saldo)}</b></div>`:''}</div>
   <div><h3>Observaciones de la Torre</h3><p class="mut" style="margin:0">${esc(t.obs||'Sin observaciones.')}</p></div></div>`;
 }
