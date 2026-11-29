@@ -11,6 +11,8 @@
 @media (prefers-color-scheme:dark){:root{--bg:#10171e;--panel:#18222c;--tinta:#e8eef3;--suave:#9dacba;--linea:#2e3b47;--azul:#6eb0f2;--azul-t:#1a3147;--ok:#6fd39a;--ok-t:#163426;--mal:#f3968f;--mal-t:#3c1c1a;--ave:#e9c26a;--ave-t:#37290e;--cab:#0c2f55;--edit:#2a2610;color-scheme:dark}}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
+.sync{font-size:12.5px;font-weight:600;padding:3px 10px;border-radius:12px;background:rgba(255,255,255,.15);color:#fff}
+.sync.ok{background:#1f8a4c}.sync.mal{background:#b3261e}.sync.ave{background:#8a5a00}
 #hojas{display:flex;gap:2px;flex-wrap:wrap;background:var(--cab);padding:0 max(16px,env(safe-area-inset-left)) 0;position:sticky;top:0;z-index:20}
 #hojas button{border:0;border-radius:8px 8px 0 0;background:rgba(255,255,255,.12);color:#fff;padding:8px 16px;margin-top:6px;font-weight:600}
 #hojas button.on{background:var(--bg);color:var(--tinta)}
@@ -107,6 +109,7 @@ details summary{cursor:pointer;font-weight:600}
   <img src="logo.png" alt="M&amp;M Telecomunicaciones">
   <div><h1>Liquidación de bonos y producción<small id="sub">M&amp;M Telecomunicaciones</small></h1></div>
   <div class="esp"></div>
+  <span id="sync" class="sync" hidden></span>
   <button id="salir" hidden>Cerrar sesión</button>
 </header>
 <nav id="hojas" aria-label="Hojas">
@@ -160,7 +163,7 @@ details summary{cursor:pointer;font-weight:600}
           <label class="campo"><span>Monto total S/</span><input id="dTot" type="number" min="0" step="0.01" required></label></div>
         <div><label>Cronograma: una cuota por línea, fecha y monto<br><textarea id="dCuo" rows="6" style="width:100%;font:inherit" placeholder="08/12/2026 141.66&#10;08/01/2027 141.66" required></textarea></label></div>
         <div><label class="campo"><span>Archivo PDF</span><input id="dPdf" type="file" accept="application/pdf"></label>
-          <p class="mut">El documento cargado aquí se guarda solo en este navegador. Para que lo vean todos, pásalo a Claude para incluirlo en los datos cifrados.</p>
+          <p class="mut">El documento se guarda en el servidor de MYM y lo ven todos los que abran este link (si el servidor no responde, queda en este navegador y se sube al reconectar).</p>
           <button class="pri">Guardar documento</button> <span id="dMsg" class="mut"></span></div>
       </form></details>
   </div>
@@ -214,7 +217,7 @@ function calc(t){
   const cesado=R.cese&&!!val(t,'cesado'),faltas=+val(t,'faltas')||0,memo=!!val(t,'memo'),x2v=!!val(t,'x2');
   const infAplica=!e.exInf&&inf>TAR.infMax;
   const garAnt=0; /* §6.7 sin efecto desde el 28/11/2026: ya no se descuenta la garantía de una instalación pagada antes */
-  const penCli=R.penCli?+val(t,'penCli')||0:0,prest=+val(t,'prest')||0,alq=+val(t,'alq')||0,perdDoc=cuotasDoc(t).monto,perd=e.perd!==undefined?+e.perd||0:perdDoc,perdMan=perd,herr=+val(t,'herr')||0;
+  const penCli=R.penCli?+val(t,'penCli')||0:0,Q=quinTec(t),prest=r2((+val(t,'prest')||0)+Q.prest),alq=r2((+val(t,'alq')||0)+Q.alq),perdDoc=cuotasDoc(t).monto,perd=e.perd!==undefined?+e.perd||0:perdDoc,perdMan=perd,herr=r2((+val(t,'herr')||0)+Q.herr);
   let pago=0,estado='',clase='ok',penInf=0,x2=false;
   if(t.modo==='planilla'){
     const bloq=cesado?'Cesado':R.infPlan&&infAplica?'Infancia mayor al máximo':R.faltas&&faltas>=TAR.faltasMax?'Inasistencias':R.memo&&memo?'Memorándum':'';
@@ -229,7 +232,7 @@ function calc(t){
   const neto=cesado?0:Math.max(0,pago-desc),saldo=cesado?0:Math.max(0,desc-pago);
   if(!cesado&&pago>0&&neto===0){estado='Descuentos cubren el pago';clase='ave'}
   if(!pago&&!cesado&&clase==='ok'){estado='Sin pago';clase='neu'}
-  return {nSinActa,c,bruto,pago,inst,gar,inf,cod,serv,act,garAnt,penCli,penInf,prest,alq,perd,perdMan,perdDoc,herr,otros,desc,neto,saldo,estado,clase,x2,cesado,faltas,memo,x2v};
+  return {Q,nSinActa,c,bruto,pago,inst,gar,inf,cod,serv,act,garAnt,penCli,penInf,prest,alq,perd,perdMan,perdDoc,herr,otros,desc,neto,saldo,estado,clase,x2,cesado,faltas,memo,x2v};
 }
 
 /* ---------- Vista ---------- */
@@ -245,7 +248,7 @@ function pintar(){
   av.push('Registra a mano lo que la Torre no trae: códigos observados, inasistencias, memorándums y penalidades del cliente.');
   $('#avisos').innerHTML='<ul>'+av.map(a=>'<li>'+a+'</li>').join('')+'</ul>';
   $('#tabla').innerHTML=vis.map(({t,r})=>{const ab=ABIERTA===t.id;
-    return `<tr class="fila${ab?' abierta':''}" data-f="${esc(t.id)}"><td><b>${esc(corto(t.nombre))}</b></td><td style="white-space:nowrap"><label class="mut" title="No aplicarle a este técnico la penalidad por averías de infancia"><input type="checkbox" data-id="${esc(t.id)}" data-k="exInf" ${val(t,'exInf')?'checked':''}> Inf.</label></td><td><span class="chip ${t.modo==='planilla'?'neu':'ave'}" title="${MODO[t.modo]}">${t.modo==='planilla'?'Planilla':'Prod.'}</span></td><td class="n">${r.act}</td><td class="n"><b>${r.serv}</b>${r.act>r.serv?`<div class="mut">${r.act-r.serv} no se pagan</div>`:''}</td><td class="n">${pct(r.inf)}</td><td class="n">${sol(r.pago)}</td><td class="n">${num(t.id,'prest',val(t,'prest')||'')}</td><td class="n">${num(t.id,'alq',val(t,'alq')||'')}</td><td class="n">${num(t.id,'perd',r.perd||'')}${r.perdDoc?`<div class="docOk" title="Cuota de documento de pérdida que vence en el período">doc. ${sol(r.perdDoc)}</div>`:''}</td><td class="n">${num(t.id,'herr',val(t,'herr')||'')}</td><td class="n">${sol(r.otros)}</td><td class="n"><b>${sol(r.neto)}</b>${r.saldo?`<div class="mut">Saldo ${sol(r.saldo)}</div>`:''}</td><td><span class="chip est ${r.clase}">${esc(r.estado)}</span></td></tr>`+(ab?`<tr><td colspan="14" style="padding:0">${detalle(t,r)}</td></tr>`:'')}).join('')||'<tr><td colspan="14">Ningún técnico con ese filtro.</td></tr>';
+    return `<tr class="fila${ab?' abierta':''}" data-f="${esc(t.id)}"><td><b>${esc(corto(t.nombre))}</b></td><td style="white-space:nowrap"><label class="mut" title="No aplicarle a este técnico la penalidad por averías de infancia"><input type="checkbox" data-id="${esc(t.id)}" data-k="exInf" ${val(t,'exInf')?'checked':''}> Inf.</label></td><td><span class="chip ${t.modo==='planilla'?'neu':'ave'}" title="${MODO[t.modo]}">${t.modo==='planilla'?'Planilla':'Prod.'}</span></td><td class="n">${r.act}</td><td class="n"><b>${r.serv}</b>${r.act>r.serv?`<div class="mut">${r.act-r.serv} no se pagan</div>`:''}</td><td class="n">${pct(r.inf)}</td><td class="n">${sol(r.pago)}</td><td class="n">${num(t.id,'prest',val(t,'prest')||'')}${r.Q.prest?`<div class="docOk" title="Agregado en Descuentos de la quincena (corte del ${fec(D.pago||D.corte)})">+ quincena ${sol(r.Q.prest)}</div>`:''}</td><td class="n">${num(t.id,'alq',val(t,'alq')||'')}${r.Q.alq?`<div class="docOk" title="Agregado en Descuentos de la quincena (corte del ${fec(D.pago||D.corte)})">+ quincena ${sol(r.Q.alq)}</div>`:''}</td><td class="n">${num(t.id,'perd',r.perd||'')}${r.perdDoc?`<div class="docOk" title="Cuota de documento de pérdida que vence en el período">doc. ${sol(r.perdDoc)}</div>`:''}</td><td class="n">${num(t.id,'herr',val(t,'herr')||'')}${r.Q.herr?`<div class="docOk" title="Agregado en Descuentos de la quincena (corte del ${fec(D.pago||D.corte)})">+ quincena ${sol(r.Q.herr)}</div>`:''}</td><td class="n">${sol(r.otros)}</td><td class="n"><b>${sol(r.neto)}</b>${r.saldo?`<div class="mut">Saldo ${sol(r.saldo)}</div>`:''}</td><td><span class="chip est ${r.clase}">${esc(r.estado)}</span></td></tr>`+(ab?`<tr><td colspan="14" style="padding:0">${detalle(t,r)}</td></tr>`:'')}).join('')||'<tr><td colspan="14">Ningún técnico con ese filtro.</td></tr>';
   const S=k=>vis.reduce((s,x)=>s+x.r[k],0);
   $('#pie').innerHTML=`<tr><td colspan="3"><b>Total (${vis.length})</b></td><td class="n"><b>${S('act')}</b></td><td class="n"><b>${S('serv')}</b></td><td></td><td class="n"><b>${sol(S('pago'))}</b></td><td class="n">${sol(S('prest'))}</td><td class="n">${sol(S('alq'))}</td><td class="n">${sol(S('perd'))}</td><td class="n">${sol(S('herr'))}</td><td class="n">${sol(S('otros'))}</td><td class="n"><b>${sol(S('neto'))}</b></td><td></td></tr>`;
   $('#detServ').innerHTML=detalleServicios(vis);ajustarBarra();pintarDocs();
@@ -321,7 +324,7 @@ function pintarDocs(){
   const filas=docsTodos().map(d=>{const t=D.tecnicos.find(x=>x.id===d.tecnicoId);const [ini,fin]=t?ventana(t):['',''];
     const cu=(d.cuotas||[]).map(c=>{const ahora=c.fecha>=ini&&c.fecha<=fin,antes=c.fecha<ini;return `<span class="chip ${ahora?'ave':antes?'neu':''}" title="${ahora?'Se descuenta en esta liquidación':antes?'Fecha anterior al período':'Cuota futura'}">${c.n}. ${fecL(c.fecha)} · ${sol(c.monto)}</span>`}).join(' ');
     const ahora=t?cuotasDoc({...t,id:t.id}).det.filter(x=>x.doc===d.num).reduce((s,x)=>s+x.monto,0):0;
-    return `<tr><td><b>${esc(d.num)}</b>${d.local?' <span class="chip neu">solo este navegador</span>':''}<div class="mut">${esc(d.bien||'')}</div></td><td>${esc(t?corto(t.nombre):d.nombre||'')}</td><td class="n">${sol(d.total)}</td><td style="white-space:normal">${cu}</td><td class="n"><b>${sol(ahora)}</b></td><td>${d.pdf?`<button data-verdoc="${esc(d.id)}">Ver PDF</button>`:'<span class="mut">Sin archivo</span>'}${d.local?` <button data-borrardoc="${esc(d.id)}">Quitar</button>`:''}</td></tr>`}).join('');
+    return `<tr><td><b>${esc(d.num)}</b>${d.local?' <span class="chip neu">agregado en el link</span>':''}<div class="mut">${esc(d.bien||'')}</div></td><td>${esc(t?corto(t.nombre):d.nombre||'')}</td><td class="n">${sol(d.total)}</td><td style="white-space:normal">${cu}</td><td class="n"><b>${sol(ahora)}</b></td><td>${d.pdf?`<button data-verdoc="${esc(d.id)}">Ver PDF</button>`:'<span class="mut">Sin archivo</span>'}${d.local?` <button data-borrardoc="${esc(d.id)}">Quitar</button>`:''}</td></tr>`}).join('');
   $('#docsTabla').innerHTML=`<thead><tr><th>Documento</th><th>Técnico</th><th class="n">Total</th><th>Cronograma</th><th class="n">Se descuenta ahora</th><th></th></tr></thead><tbody>${filas||'<tr><td colspan="6" class="mut">Sin documentos.</td></tr>'}</tbody>`;
   const sel=$('#dTec');if(!sel.options.length)sel.innerHTML=D.tecnicos.map(t=>`<option value="${esc(t.id)}">${esc(corto(t.nombre))} · ${MODO[t.modo]}</option>`).join('');
 }
@@ -329,7 +332,7 @@ function verDoc(id){const d=docsTodos().find(x=>x.id===id);if(!d||!d.pdf)return;
   const b=Uint8Array.from(atob(d.pdf),c=>c.charCodeAt(0));const u=URL.createObjectURL(new Blob([b],{type:'application/pdf'}));
   const w=window.open(u,'_blank');if(!w){const a=document.createElement('a');a.href=u;a.download=d.archivo||(d.num+'.pdf');a.click()}setTimeout(()=>URL.revokeObjectURL(u),60000)}
 document.addEventListener('click',e=>{const v=e.target.closest('[data-verdoc]');if(v){verDoc(v.dataset.verdoc);return}
-  const b=e.target.closest('[data-borrardoc]');if(b){if(!confirm('¿Quitar este documento de este navegador?'))return;localStorage.setItem(DOCS_LOCAL,JSON.stringify(docsLocales().filter(x=>x.id!==b.dataset.borrardoc)));pintar()}});
+  const b=e.target.closest('[data-borrardoc]');if(b){if(!confirm('¿Quitar este documento?'))return;localStorage.setItem(DOCS_LOCAL,JSON.stringify(docsLocales().filter(x=>x.id!==b.dataset.borrardoc)));programarSubida();pintar()}});
 $('#fDoc').addEventListener('submit',async e=>{e.preventDefault();const msg=$('#dMsg');
   const cuotas=$('#dCuo').value.split(/\n+/).map(l=>l.trim()).filter(Boolean).map((l,i)=>{const m=l.match(/(\d{1,2})\/(\d{1,2})\/(\d{4})\s+([\d.,]+)/);if(!m)throw new Error('Línea '+(i+1)+': usa "dd/mm/aaaa monto"');return {n:i+1,fecha:`${m[3]}-${m[2].padStart(2,'0')}-${m[1].padStart(2,'0')}`,monto:+m[4].replace(',','.')}});
   try{const tot=+$('#dTot').value,suma=cuotas.reduce((s,c)=>s+c.monto,0);if(Math.abs(suma-tot)>0.05&&!confirm(`Las cuotas suman ${sol(suma)} y el total es ${sol(tot)}. ¿Guardar igual?`))return;
@@ -337,10 +340,11 @@ $('#fDoc').addEventListener('submit',async e=>{e.preventDefault();const msg=$('#
     if(f){if(f.size>3e6)throw new Error('El PDF pesa más de 3 MB');pdf=await new Promise((ok,mal)=>{const r=new FileReader();r.onload=()=>ok(String(r.result).split(',')[1]);r.onerror=mal;r.readAsDataURL(f)});archivo=f.name}
     const t=D.tecnicos.find(x=>x.id===$('#dTec').value);
     const doc={id:'L'+Date.now(),num:$('#dNum').value.trim(),tecnicoId:t.id,nombre:t.nombre,bien:$('#dBien').value.trim(),total:tot,cuotas,archivo,pdf};
-    localStorage.setItem(DOCS_LOCAL,JSON.stringify([...docsLocales(),doc]));e.target.reset();msg.textContent='Documento guardado.';pintar()}
+    localStorage.setItem(DOCS_LOCAL,JSON.stringify([...docsLocales(),doc]));programarSubida();e.target.reset();msg.textContent='Documento guardado.';pintar()}
   catch(err){msg.textContent=err.name==='QuotaExceededError'?'No hay espacio en este navegador para el PDF.':err.message}});
 /* ---------- Guardado local ---------- */
-function guardar(){try{localStorage.setItem(CLAVE_ED,JSON.stringify({ED,TAR}))}catch(e){}}
+function guardarLocal(){try{localStorage.setItem(CLAVE_ED,JSON.stringify({ED,TAR}))}catch(e){}}
+function guardar(){guardarLocal();programarSubida()}
 function cargar(){try{const g=JSON.parse(localStorage.getItem(CLAVE_ED)||'null');if(g){ED=g.ED||{};/* Tarifas guardadas con una versión anterior: se toman las vigentes */TAR=(g.TAR||{}).ver===TAR0.ver?{...structuredClone(TAR0),...g.TAR}:{...structuredClone(TAR0),reglas:(g.TAR||{}).reglas||TAR0.reglas};TAR.reglas={...TAR0.reglas,...(g.TAR||{}).reglas}}}catch(e){}}
 function pintarReglas(){$('#reglas').innerHTML=REGLAS.map(([k,t,s])=>`<label class="campo" style="grid-template-columns:auto 1fr auto"><input type="checkbox" data-regla="${k}" ${TAR.reglas[k]?'checked':''}><span>${esc(t)}</span><span class="chip ${TAR.reglas[k]?'ok':'mal'}">${TAR.reglas[k]?'Se aplica':'Desactivada'} · ${esc(s)}</span></label>`).join('')}
 
@@ -355,7 +359,7 @@ document.addEventListener('click',e=>{
   const f=e.target.closest('tr.fila');if(f){ABIERTA=ABIERTA===f.dataset.f?null:f.dataset.f;pintar();return}
   const b=e.target.closest('#seg button');if(b){FIL.m=b.dataset.m;document.querySelectorAll('#seg button').forEach(x=>x.classList.toggle('on',x===b));pintar()}});
 $('#buscar').addEventListener('input',e=>{FIL.q=e.target.value;pintar()});
-$('#reset').onclick=()=>{if(!confirm('¿Borrar todas las ediciones de este navegador y volver a los datos de la Torre?'))return;ED={};TAR=structuredClone(TAR0);guardar();pintarTarifas();pintarReglas();pintar();toast('Valores de la Torre restablecidos')};
+$('#reset').onclick=()=>{if(!confirm('¿Borrar todas las ediciones (para todos los que usan el link) y volver a los datos de la Torre?'))return;ED={};TAR=structuredClone(TAR0);guardar();pintarTarifas();pintarReglas();pintar();toast('Valores de la Torre restablecidos')};
 $('#imprimir').onclick=()=>window.print();
 $('#csv').onclick=()=>{
   const h=['Tecnico','Modalidad',...CONC.map(([,n])=>n),'Infancia %','Pago','Garantia anterior','Penalidad cliente','Penalidad infancia','Prestamos','Alquileres','Perdida','Herramientas','Total descuentos','Neto a pagar','Saldo','Estado'];
@@ -371,6 +375,109 @@ document.getElementById('hojas').addEventListener('click',e=>{const b=e.target.c
   if(!liq){const m=document.getElementById('marco');if(m.dataset.src!==b.dataset.src){m.dataset.src=b.dataset.src;m.src=b.dataset.src}}
   try{history.replaceState(null,'','#'+b.dataset.hoja)}catch(x){}});
 (()=>{const h=location.hash.slice(1),b=document.querySelector(`#hojas [data-hoja="${h}"]`);if(b&&h!=='liq')b.click()})();
+/* ---------- Datos compartidos en el servidor de MYM (mismo código en liquidación y descuentos de la quincena) ----------
+   Todo se cifra en el navegador con la clave de la página (AES-GCM, PBKDF2-SHA256); el servidor guarda solo texto cifrado.
+   La llave que se envía (X-Llave) es un resumen SHA-256 de la clave: el servidor no puede descifrar con ella. */
+const SERVIDOR_MYM=(()=>{try{return localStorage.getItem('mym.servidorDatos')||'https://datos.137-184-20-246.sslip.io'}catch(e){return 'https://datos.137-184-20-246.sslip.io'}})();
+function clienteSync(espacio,clave){
+  const te=new TextEncoder();let key=null,llave=null;
+  const b64=u=>{let s='';for(let i=0;i<u.length;i+=32768)s+=String.fromCharCode.apply(null,u.subarray(i,i+32768));return btoa(s)};
+  const desde64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+  async function prep(){if(key)return;
+    llave=[...new Uint8Array(await crypto.subtle.digest('SHA-256',te.encode('mym-sync|'+espacio+'|'+clave)))].map(b=>b.toString(16).padStart(2,'0')).join('');
+    const bk=await crypto.subtle.importKey('raw',te.encode(clave),'PBKDF2',false,['deriveKey']);
+    key=await crypto.subtle.deriveKey({name:'PBKDF2',salt:te.encode('mym-sync|'+espacio),iterations:310000,hash:'SHA-256'},bk,{name:'AES-GCM',length:256},false,['encrypt','decrypt'])}
+  async function leer(){await prep();
+    const r=await fetch(SERVIDOR_MYM+'/api/datos/'+espacio,{headers:{'X-Llave':llave},cache:'no-store'});
+    if(r.status===403){const e=new Error('La clave no corresponde a los datos del servidor');e.code='llave';throw e}
+    if(!r.ok)throw new Error('Servidor: '+r.status);
+    const j=await r.json();if(!j.valor)return {rev:j.rev||0,datos:null,ts:j.ts};
+    const v=JSON.parse(j.valor);const plano=await crypto.subtle.decrypt({name:'AES-GCM',iv:desde64(v.iv)},key,desde64(v.data));
+    return {rev:j.rev,datos:JSON.parse(new TextDecoder().decode(plano)),ts:j.ts}}
+  /* Lee lo último, aplica el cambio y guarda; si otro equipo guardó en medio, vuelve a intentar */
+  async function mutar(fn){for(let i=0;i<8;i++){const {rev,datos}=await leer();const nuevo=fn(datos?JSON.parse(JSON.stringify(datos)):null);
+    const iv=crypto.getRandomValues(new Uint8Array(12));const data=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},key,te.encode(JSON.stringify(nuevo))));
+    const r=await fetch(SERVIDOR_MYM+'/api/datos/'+espacio,{method:'PUT',headers:{'X-Llave':llave,'Content-Type':'application/json'},body:JSON.stringify({base:rev,valor:JSON.stringify({iv:b64(iv),data:b64(data)})})});
+    if(r.status===409)continue;if(r.status===403){const e=new Error('La clave no corresponde a los datos del servidor');e.code='llave';throw e}
+    if(!r.ok)throw new Error('Servidor: '+r.status);return {rev:(await r.json()).rev,datos:nuevo}}
+    throw new Error('Demasiados cambios al mismo tiempo; intenta de nuevo')}
+  return {leer,mutar};
+}
+
+/* ---------- Liquidación: ediciones, tarifas y documentos compartidos ---------- */
+let SYNC=null,SNAP=null,SUBIENDO=false,PEND=false,REV=0,tSubir=null;
+const copia=x=>JSON.parse(JSON.stringify(x??null));
+const estadoLocal=()=>({ED:copia(ED),TAR:copia(TAR),docs:docsLocales()});
+function marcaSync(txt,clase){const e=$('#sync');if(!e)return;e.hidden=false;e.textContent=txt;e.className='sync '+(clase||'')}
+function errSync(e){return e&&e.code==='llave'?'El servidor tiene otra clave: los cambios quedan en este equipo':'Sin conexión: los cambios quedan en este equipo'}
+function diffEstado(a,b){const ops=[];a=a||{};b=b||{};
+  const ids=new Set([...Object.keys(a.ED||{}),...Object.keys(b.ED||{})]);
+  for(const id of ids){const x=(a.ED||{})[id]||{},y=(b.ED||{})[id]||{};for(const k of new Set([...Object.keys(x),...Object.keys(y)]))if(JSON.stringify(x[k])!==JSON.stringify(y[k]))ops.push({t:'ed',id,k,v:y[k]})}
+  if(JSON.stringify(a.TAR??null)!==JSON.stringify(b.TAR??null))ops.push({t:'tar',v:b.TAR});
+  const ia=new Set((a.docs||[]).map(d=>d.id)),ib=new Set((b.docs||[]).map(d=>d.id));
+  for(const d of b.docs||[])if(!ia.has(d.id))ops.push({t:'doc+',d});
+  for(const d of a.docs||[])if(!ib.has(d.id))ops.push({t:'doc-',id:d.id});
+  return ops}
+function aplicarOps(s,ops){s=s||{};s.ED=s.ED||{};s.docs=s.docs||[];
+  for(const o of ops){if(o.t==='ed'){const r=s.ED[o.id]||(s.ED[o.id]={});if(o.v===undefined)delete r[o.k];else r[o.k]=o.v;if(!Object.keys(r).length)delete s.ED[o.id]}
+    else if(o.t==='tar')s.TAR=o.v;
+    else if(o.t==='doc+'){if(!s.docs.some(d=>d.id===o.d.id))s.docs.push(o.d)}
+    else if(o.t==='doc-')s.docs=s.docs.filter(d=>d.id!==o.id)}
+  return s}
+function ponerEstado(s){ED=s.ED||{};const g=s.TAR;
+  if(g){TAR=g.ver===TAR0.ver?{...structuredClone(TAR0),...g}:{...structuredClone(TAR0),reglas:g.reglas||TAR0.reglas};TAR.reglas={...TAR0.reglas,...(g.reglas||{})}}
+  try{localStorage.setItem(DOCS_LOCAL,JSON.stringify(s.docs||[]))}catch(e){}guardarLocal()}
+/* Toma lo del servidor y vuelve a aplicar encima los cambios de este equipo que aún no se subieron */
+function tomarRemoto(rem,ops){SNAP=copia(rem||{ED:{},TAR:null,docs:[]});ponerEstado(aplicarOps(copia(rem||{}),ops||[]))}
+const repintar=()=>{const a=document.activeElement;if(a&&a.matches&&a.matches('#app input,#app textarea,#app select')&&a.type!=='checkbox')return;pintarTarifas();pintarReglas();pintar()};
+const programarSubida=()=>{if(!SYNC)return;clearTimeout(tSubir);tSubir=setTimeout(subir,700)};
+async function subir(){if(!SYNC||!SNAP)return;if(SUBIENDO){PEND=true;return}
+  const ops=diffEstado(SNAP,estadoLocal());if(!ops.length)return;
+  SUBIENDO=true;marcaSync('Guardando…','ave');
+  try{const r=await SYNC.mutar(s=>aplicarOps(s,ops));REV=r.rev;
+    const durante=diffEstado(aplicarOps(copia(SNAP),ops),estadoLocal());tomarRemoto(r.datos,durante);if(durante.length)PEND=true;
+    marcaSync('En línea · guardado para todos','ok');repintar()}
+  catch(e){marcaSync(errSync(e),'mal')}
+  SUBIENDO=false;if(PEND){PEND=false;subir()}}
+async function traer(){if(!SYNC||SUBIENDO)return;
+  try{const r=await SYNC.leer();
+    if(r.rev!==REV){REV=r.rev;const ops=diffEstado(SNAP,estadoLocal());tomarRemoto(r.datos,ops);repintar();if(ops.length)programarSubida()}
+    else if(diffEstado(SNAP,estadoLocal()).length)programarSubida();
+    marcaSync('En línea · al día','ok')}
+  catch(e){marcaSync(errSync(e),'mal')}}
+async function iniciarSync(clave){SYNC=clienteSync('liquidacion',clave);marcaSync('Conectando…','');
+  try{const r=await SYNC.leer();REV=r.rev;
+    if(r.datos){tomarRemoto(r.datos,[]);repintar();marcaSync('En línea · al día','ok')}
+    else{SNAP={ED:{},TAR:null,docs:[]};await subir()}  /* primera vez: se sube lo que tenga este equipo */
+    setInterval(traer,15000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)traer()})}
+  catch(e){marcaSync(errSync(e),'mal');setTimeout(()=>iniciarSync(clave),60000);SYNC=null}}
+
+/* ---------- Descuentos agregados en la página de quincena: se suman solos en esta liquidación ---------- */
+const LS_QUIN='mym.descuentosQuincena.nuevos';
+const YA_INCLUIDOS=new Set(['lmx19elzonl0e1']); /* adelanto de Laura Rojas del 28/11: ya está dentro de los datos base */
+const r2=v=>Math.round(v*100)/100;
+const normN=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().replace(/[^A-Z ]/g,' ').split(/\s+/).filter(Boolean).sort().join(' ');
+const cuotasQ=n=>{const k=n.fechas.length,c=r2(n.monto/k);return n.fechas.map((f,i)=>({f,imp:i===k-1?r2(n.monto-c*(k-1)):c}))};
+const CAMPO_Q={'Adelanto':'prest','Préstamo':'prest','Otro':'prest','Herramientas o materiales':'herr','Alquiler de unidad':'alq'};
+let QUIN=[],SYNCQ=null,QUIN_ESTADO='';
+function quinTec(t){const o={prest:0,alq:0,herr:0};const nt=normN(t.nombre),corte=(D&&(D.pago||D.corte))||'';
+  for(const n of QUIN){if(!n||YA_INCLUIDOS.has(n.id)||normN(n.tecnico)!==nt||!Array.isArray(n.fechas))continue;
+    for(const c of cuotasQ(n))if(c.f===corte){const k=CAMPO_Q[n.tipo]||'prest';o[k]=r2(o[k]+c.imp)}}
+  return o}
+function leerQuinLocal(){try{const a=JSON.parse(localStorage.getItem(LS_QUIN)||'[]');return Array.isArray(a)?a:[]}catch(e){return []}}
+function ponerQuin(lista,origen){const s=JSON.stringify(lista||[]);if(s===JSON.stringify(QUIN)&&origen===QUIN_ESTADO)return;QUIN=lista||[];QUIN_ESTADO=origen;pintar()}
+async function conectarQuin(claveLiq){
+  const cands=[claveLiq];const agregar=k=>{if(k&&!cands.includes(k))cands.push(k)};if(SNAP)agregar(SNAP.claveQ);try{agregar(localStorage.getItem('mym.descuentos.clave'))}catch(e){}
+  for(const k of cands){const c=clienteSync('quincena',k);
+    try{const r=await c.leer();if(!r.datos&&k===claveLiq&&cands.length>1)continue;SYNCQ=c;guardarClaveQ(k,claveLiq);if(r.datos&&Array.isArray(r.datos.nuevos))return ponerQuin(r.datos.nuevos,'servidor');return}
+    catch(e){if(e.code!=='llave')return}}}
+/* La clave de descuentos se guarda cifrada (con la clave de la liquidación) en los datos compartidos: así cualquier computadora suma los descuentos */
+async function guardarClaveQ(k,claveLiq){if(!SYNC||k===claveLiq||(SNAP&&SNAP.claveQ===k))return;try{const r=await SYNC.mutar(s=>({...(s||{}),claveQ:k}));REV=r.rev;SNAP=copia(r.datos)}catch(e){}}
+async function iniciarQuin(claveLiq){ponerQuin(leerQuinLocal(),'local');await conectarQuin(claveLiq);
+  addEventListener('storage',e=>{if(e.key===LS_QUIN&&!SYNCQ)ponerQuin(leerQuinLocal(),'local');if(e.key==='mym.descuentos.clave'&&!SYNCQ)conectarQuin(claveLiq)});
+  setInterval(async()=>{if(!SYNCQ){await conectarQuin(claveLiq);if(!SYNCQ)ponerQuin(leerQuinLocal(),'local');return}
+    try{const r=await SYNCQ.leer();if(r.datos&&Array.isArray(r.datos.nuevos))ponerQuin(r.datos.nuevos,'servidor')}catch(e){if(e.code==='llave')SYNCQ=null}},20000)}
+
 /* ---------- Datos cifrados (datos.enc: AES-GCM, clave derivada con PBKDF2-SHA256) ---------- */
 const RECORDADA='mym.liquidacion.clave';
 const bytes=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
@@ -384,6 +491,7 @@ async function abrir(clave){
   CLAVE_ED='mym.liquidacion.ediciones.'+D.corte;cargar();
   $('#sub').textContent='M&M Telecomunicaciones · corte al '+fec(D.corte);
   $('#bloqueo').hidden=true;$('#app').hidden=false;$('#salir').hidden=false;pintarTarifas();pintarReglas();pintar();
+  iniciarSync(clave).finally(()=>iniciarQuin(clave));
 }
 $('#fClave').onsubmit=async e=>{e.preventDefault();$('#cMsg').textContent='Abriendo…';const k=$('#clave').value;
   try{await abrir(k);if($('#recordar').checked)try{localStorage.setItem(RECORDADA,k)}catch(x){};$('#clave').value='';$('#cMsg').textContent=''}
