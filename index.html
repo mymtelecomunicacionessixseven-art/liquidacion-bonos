@@ -375,58 +375,32 @@ document.getElementById('hojas').addEventListener('click',e=>{const b=e.target.c
   if(!liq){const m=document.getElementById('marco');if(m.dataset.src!==b.dataset.src){m.dataset.src=b.dataset.src;m.src=b.dataset.src}}
   try{history.replaceState(null,'','#'+b.dataset.hoja)}catch(x){}});
 (()=>{const h=location.hash.slice(1),b=document.querySelector(`#hojas [data-hoja="${h}"]`);if(b&&h!=='liq')b.click()})();
-/* ---------- Datos compartidos en GitHub (repo privado datos-mym; mismo código en liquidación y descuentos de la quincena) ----------
-   Todo se cifra en el navegador con la clave de la página (AES-GCM, PBKDF2-SHA256); GitHub guarda solo texto cifrado.
-   El token de acceso (sirve solo para el repo datos-mym) viaja cifrado en acceso.enc, junto a la página, con la clave de la página.
-   Cada archivo lleva una "llave" (resumen SHA-256 de la clave): la fija el primer guardado y avisa si se abre con otra clave. */
-const REPO_MYM=(()=>{try{return localStorage.getItem('mym.repoDatos')||'mymtelecomunicacionessixseven-art/datos-mym'}catch(e){return 'mymtelecomunicacionessixseven-art/datos-mym'}})();
-const API_MYM=(()=>{try{return localStorage.getItem('mym.apiDatos')||'https://api.github.com'}catch(e){return 'https://api.github.com'}})();
-let TOKEN_MYM=null;
-const errMym=(m,code)=>{const e=new Error(m);e.code=code;return e};
-async function tokenMym(clave){if(TOKEN_MYM)return TOKEN_MYM;
-  let enc;try{const r=await fetch('acceso.enc?t='+Date.now(),{cache:'no-store'});if(!r.ok)throw 0;enc=await r.json()}catch(x){throw errMym('Falta el acceso a los datos compartidos (acceso.enc)','token')}
-  const te=new TextEncoder(),d=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
-  try{const bk=await crypto.subtle.importKey('raw',te.encode(clave),'PBKDF2',false,['deriveKey']);
-    const k=await crypto.subtle.deriveKey({name:'PBKDF2',salt:d(enc.salt),iterations:enc.it,hash:'SHA-256'},bk,{name:'AES-GCM',length:256},false,['decrypt']);
-    TOKEN_MYM=new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:d(enc.iv)},k,d(enc.data))).trim();return TOKEN_MYM}
-  catch(x){throw errMym('La clave no abre el acceso a los datos compartidos','token')}}
+/* ---------- Datos compartidos en el servidor de MYM (mismo código en liquidación y descuentos de la quincena) ----------
+   Todo se cifra en el navegador con la clave de la página (AES-GCM, PBKDF2-SHA256); el servidor guarda solo texto cifrado.
+   La llave que se envía (X-Llave) es un resumen SHA-256 de la clave: el servidor no puede descifrar con ella. */
+const SERVIDOR_MYM=(()=>{try{return localStorage.getItem('mym.servidorDatos')||'https://datos.164-92-72-139.sslip.io'}catch(e){return 'https://datos.164-92-72-139.sslip.io'}})();
 function clienteSync(espacio,clave){
-  const te=new TextEncoder();let key=null,llave=null,cache=null,repoOk=false;
+  const te=new TextEncoder();let key=null,llave=null;
   const b64=u=>{let s='';for(let i=0;i<u.length;i+=32768)s+=String.fromCharCode.apply(null,u.subarray(i,i+32768));return btoa(s)};
   const desde64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
-  const url=API_MYM+'/repos/'+REPO_MYM+'/contents/'+espacio+'.json';
-  const cab=t=>({'Authorization':'Bearer '+t,'Accept':'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'});
-  const errGit=r=>r.status===401?errMym('El token de GitHub no es válido o venció','token'):r.status===403||r.status===429?errMym('GitHub: sin permiso o límite de consultas ('+r.status+')','git'):errMym('GitHub: '+r.status,'git');
-  async function prep(){if(!key){
+  async function prep(){if(key)return;
     llave=[...new Uint8Array(await crypto.subtle.digest('SHA-256',te.encode('mym-sync|'+espacio+'|'+clave)))].map(b=>b.toString(16).padStart(2,'0')).join('');
     const bk=await crypto.subtle.importKey('raw',te.encode(clave),'PBKDF2',false,['deriveKey']);
     key=await crypto.subtle.deriveKey({name:'PBKDF2',salt:te.encode('mym-sync|'+espacio),iterations:310000,hash:'SHA-256'},bk,{name:'AES-GCM',length:256},false,['encrypt','decrypt'])}
-    return tokenMym(clave)}
-  /* GitHub responde 404 tanto si el archivo aún no existe como si el token no ve el repo: se distingue una vez */
-  async function revisarRepo(t){if(repoOk)return;const r=await fetch(API_MYM+'/repos/'+REPO_MYM,{headers:cab(t),cache:'no-store'});
-    if(r.status===404)throw errMym('El token no tiene acceso al repo '+REPO_MYM,'token');if(!r.ok)throw errGit(r);repoOk=true}
-  async function leer(){const t=await prep();const h=cab(t);if(cache)h['If-None-Match']=cache.etag;
-    const r=await fetch(url,{headers:h,cache:'no-store'});
-    if(r.status===304&&cache)return cache.res;   /* sin cambios: GitHub no lo cuenta en el límite de consultas */
-    if(r.status===404){await revisarRepo(t);cache=null;return {rev:null,datos:null}}
-    if(!r.ok)throw errGit(r);
-    const j=await r.json();let txt=j.encoding==='base64'&&j.content?j.content:'';
-    if(!txt){const b=await fetch(j.git_url,{headers:cab(t),cache:'no-store'});if(!b.ok)throw errGit(b);txt=(await b.json()).content}  /* archivos de más de 1 MB */
-    const v=JSON.parse(atob(txt.replace(/\s/g,'')));
-    if(v.llave&&v.llave!==llave)throw errMym('La clave no corresponde a los datos guardados','llave');
-    let datos;try{datos=JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:desde64(v.iv)},key,desde64(v.data))))}
-    catch(x){throw errMym('La clave no corresponde a los datos guardados','llave')}
-    const res={rev:j.sha,datos};const et=r.headers.get('ETag');cache=et?{etag:et,res}:null;return res}
+  async function leer(){await prep();
+    const r=await fetch(SERVIDOR_MYM+'/api/datos/'+espacio,{headers:{'X-Llave':llave},cache:'no-store'});
+    if(r.status===403){const e=new Error('La clave no corresponde a los datos del servidor');e.code='llave';throw e}
+    if(!r.ok)throw new Error('Servidor: '+r.status);
+    const j=await r.json();if(!j.valor)return {rev:j.rev||0,datos:null,ts:j.ts};
+    const v=JSON.parse(j.valor);const plano=await crypto.subtle.decrypt({name:'AES-GCM',iv:desde64(v.iv)},key,desde64(v.data));
+    return {rev:j.rev,datos:JSON.parse(new TextDecoder().decode(plano)),ts:j.ts}}
   /* Lee lo último, aplica el cambio y guarda; si otro equipo guardó en medio, vuelve a intentar */
-  async function mutar(fn){for(let i=0;i<8;i++){const {rev,datos}=await leer();const t=TOKEN_MYM;
-    const nuevo=fn(datos?JSON.parse(JSON.stringify(datos)):null);
+  async function mutar(fn){for(let i=0;i<8;i++){const {rev,datos}=await leer();const nuevo=fn(datos?JSON.parse(JSON.stringify(datos)):null);
     const iv=crypto.getRandomValues(new Uint8Array(12));const data=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},key,te.encode(JSON.stringify(nuevo))));
-    const cuerpo={message:'Actualiza '+espacio,content:btoa(JSON.stringify({llave,iv:b64(iv),data:b64(data)}))};if(rev)cuerpo.sha=rev;
-    const r=await fetch(url,{method:'PUT',headers:{...cab(t),'Content-Type':'application/json'},body:JSON.stringify(cuerpo)});
-    if(r.status===409||r.status===422){cache=null;await new Promise(z=>setTimeout(z,300*(i+1)+Math.random()*300));continue}
-    if(!r.ok)throw errGit(r);
-    const j=await r.json();cache=null;return {rev:j.content.sha,datos:nuevo}}
-    throw errMym('Demasiados cambios al mismo tiempo; intenta de nuevo','git')}
+    const r=await fetch(SERVIDOR_MYM+'/api/datos/'+espacio,{method:'PUT',headers:{'X-Llave':llave,'Content-Type':'application/json'},body:JSON.stringify({base:rev,valor:JSON.stringify({iv:b64(iv),data:b64(data)})})});
+    if(r.status===409)continue;if(r.status===403){const e=new Error('La clave no corresponde a los datos del servidor');e.code='llave';throw e}
+    if(!r.ok)throw new Error('Servidor: '+r.status);return {rev:(await r.json()).rev,datos:nuevo}}
+    throw new Error('Demasiados cambios al mismo tiempo; intenta de nuevo')}
   return {leer,mutar};
 }
 
@@ -435,7 +409,7 @@ let SYNC=null,SNAP=null,SUBIENDO=false,PEND=false,REV=0,tSubir=null;
 const copia=x=>JSON.parse(JSON.stringify(x??null));
 const estadoLocal=()=>({ED:copia(ED),TAR:copia(TAR),docs:docsLocales()});
 function marcaSync(txt,clase){const e=$('#sync');if(!e)return;e.hidden=false;e.textContent=txt;e.className='sync '+(clase||'')}
-function errSync(e){return e&&e.code==='llave'?'Los datos compartidos tienen otra clave: los cambios quedan en este equipo':e&&e.code==='token'?'Sin acceso a los datos compartidos: los cambios quedan en este equipo':'Sin conexión: los cambios quedan en este equipo'}
+function errSync(e){return e&&e.code==='llave'?'Los datos compartidos tienen otra clave: los cambios quedan en este equipo':'Sin conexión: los cambios quedan en este equipo'}
 function diffEstado(a,b){const ops=[];a=a||{};b=b||{};
   const ids=new Set([...Object.keys(a.ED||{}),...Object.keys(b.ED||{})]);
   for(const id of ids){const x=(a.ED||{})[id]||{},y=(b.ED||{})[id]||{};for(const k of new Set([...Object.keys(x),...Object.keys(y)]))if(JSON.stringify(x[k])!==JSON.stringify(y[k]))ops.push({t:'ed',id,k,v:y[k]})}
