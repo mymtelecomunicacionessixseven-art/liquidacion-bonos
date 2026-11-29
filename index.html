@@ -11,6 +11,12 @@
 @media (prefers-color-scheme:dark){:root{--bg:#10171e;--panel:#18222c;--tinta:#e8eef3;--suave:#9dacba;--linea:#2e3b47;--azul:#6eb0f2;--azul-t:#1a3147;--ok:#6fd39a;--ok-t:#163426;--mal:#f3968f;--mal-t:#3c1c1a;--ave:#e9c26a;--ave-t:#37290e;--cab:#0c2f55;--edit:#2a2610;color-scheme:dark}}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
+#hojas{display:flex;gap:2px;flex-wrap:wrap;background:var(--cab);padding:0 max(16px,env(safe-area-inset-left)) 0;position:sticky;top:0;z-index:20}
+#hojas button{border:0;border-radius:8px 8px 0 0;background:rgba(255,255,255,.12);color:#fff;padding:8px 16px;margin-top:6px;font-weight:600}
+#hojas button.on{background:var(--bg);color:var(--tinta)}
+#hojaFrame{height:calc(100vh - 110px)}
+#marco{width:100%;height:100%;border:0;display:block;background:#fff}
+
 .btnLink{display:inline-block;padding:6px 12px;border-radius:6px;background:var(--azul);color:#fff;font-weight:600;text-decoration:none;border:1px solid var(--azul)}
 .btnLink:hover{filter:brightness(1.1)}
 #tabPrin{font-size:13px}
@@ -103,6 +109,13 @@ details summary{cursor:pointer;font-weight:600}
   <div class="esp"></div>
   <button id="salir" hidden>Cerrar sesión</button>
 </header>
+<nav id="hojas" aria-label="Hojas">
+  <button data-hoja="liq" class="on">Liquidación</button>
+  <button data-hoja="desc" data-src="https://mymtelecomunicacionessixseven-art.github.io/descuentos-quincena/">Descuentos de la quincena</button>
+  <button data-hoja="bonos" data-src="https://mymtelecomunicacionessixseven-art.github.io/politica-bonos/">Política de bonos</button>
+  <button data-hoja="prod" data-src="https://mymtelecomunicacionessixseven-art.github.io/politica-produccion/">Política de producción</button>
+</nav>
+<div id="hojaLiq">
 
 <div id="bloqueo">
   <h2 style="margin-top:0">Datos protegidos</h2>
@@ -120,7 +133,7 @@ details summary{cursor:pointer;font-weight:600}
     <div class="seg" id="seg"><button data-m="" class="on">Todos</button><button data-m="planilla">Planilla</button><button data-m="produccion">Producción</button></div>
     <input type="search" id="buscar" placeholder="Buscar técnico" aria-label="Buscar técnico">
     <span class="esp"></span>
-    <span id="acciones"><a class="btnLink" href="https://mymtelecomunicacionessixseven-art.github.io/descuentos-quincena/" target="_blank" rel="noopener" title="Abre la página de descuentos de la quincena (préstamos y alquileres) en otra pestaña">Descuentos de la quincena ↗</a> <button id="csv">Descargar CSV</button> <button id="imprimir">Imprimir</button> <button id="reset">Restablecer datos de la Torre</button></span>
+    <span id="acciones"><button id="csv">Descargar CSV</button> <button id="imprimir">Imprimir</button> <button id="reset">Restablecer datos de la Torre</button></span>
   </div>
   <div class="tw"><table id="tabPrin">
     <thead><tr><th>Técnico</th><th title="Marca para no aplicarle a este técnico la penalidad por averías de infancia">Exonerar</th><th>Modalidad</th><th class="n" title="Órdenes completadas en la Torre en el período (cuentan para la meta)">Realiz.</th><th class="n" title="Servicios que se pagan: todos los realizados">Pagados</th><th class="n">Infancia</th><th class="n">Bruto</th><th class="n">Préstamos</th><th class="n">Alquileres</th><th class="n">Pérdida <a href="#docsCaja" class="subirDoc" title="Subir documento de pérdida">+ doc.</a></th><th class="n">Herramientas</th><th class="n">Otros desc.</th><th class="n">Neto a pagar</th><th>Estado</th></tr></thead>
@@ -165,6 +178,8 @@ details summary{cursor:pointer;font-weight:600}
     </ul>
   </details>
 </main>
+</div>
+<div id="hojaFrame" hidden><iframe id="marco" title="Hoja"></iframe></div>
 <div id="toast" hidden></div>
 
 <script>
@@ -348,6 +363,14 @@ $('#csv').onclick=()=>{
   const csv='﻿'+[h,...rows].map(r=>r.map(v=>{let s=String(v??'');if(/^[=+\-@]/.test(s))s="'"+s;return '"'+s.replace(/"/g,'""')+'"'}).join(';')).join('\r\n');
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download='liquidacion-'+D.corte+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)};
 
+/* ---------- Hojas: liquidación y otras páginas de MYM en el mismo link ---------- */
+const MARCOS={};
+document.getElementById('hojas').addEventListener('click',e=>{const b=e.target.closest('[data-hoja]');if(!b)return;
+  document.querySelectorAll('#hojas button').forEach(x=>x.classList.toggle('on',x===b));
+  const liq=b.dataset.hoja==='liq';document.getElementById('hojaLiq').hidden=!liq;document.getElementById('hojaFrame').hidden=liq;
+  if(!liq){const m=document.getElementById('marco');if(m.dataset.src!==b.dataset.src){m.dataset.src=b.dataset.src;m.src=b.dataset.src}}
+  try{history.replaceState(null,'','#'+b.dataset.hoja)}catch(x){}});
+(()=>{const h=location.hash.slice(1),b=document.querySelector(`#hojas [data-hoja="${h}"]`);if(b&&h!=='liq')b.click()})();
 /* ---------- Datos cifrados (datos.enc: AES-GCM, clave derivada con PBKDF2-SHA256) ---------- */
 const RECORDADA='mym.liquidacion.clave';
 const bytes=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
