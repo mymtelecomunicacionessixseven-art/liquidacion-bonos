@@ -11,6 +11,8 @@
 @media (prefers-color-scheme:dark){:root{--bg:#10171e;--panel:#18222c;--tinta:#e8eef3;--suave:#9dacba;--linea:#2e3b47;--azul:#6eb0f2;--azul-t:#1a3147;--ok:#6fd39a;--ok-t:#163426;--mal:#f3968f;--mal-t:#3c1c1a;--ave:#e9c26a;--ave-t:#37290e;--cab:#0c2f55;--edit:#2a2610;color-scheme:dark}}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
+.btnLink{display:inline-block;padding:6px 12px;border-radius:6px;background:var(--azul);color:#fff;font-weight:600;text-decoration:none;border:1px solid var(--azul)}
+.btnLink:hover{filter:brightness(1.1)}
 #tabPrin{font-size:13px}
 #tabPrin th,#tabPrin td{padding:4px 5px}
 #tabPrin th{white-space:normal;font-size:11px;letter-spacing:0;line-height:1.15;vertical-align:bottom}
@@ -118,7 +120,7 @@ details summary{cursor:pointer;font-weight:600}
     <div class="seg" id="seg"><button data-m="" class="on">Todos</button><button data-m="planilla">Planilla</button><button data-m="produccion">Producción</button></div>
     <input type="search" id="buscar" placeholder="Buscar técnico" aria-label="Buscar técnico">
     <span class="esp"></span>
-    <span id="acciones"><button id="csv">Descargar CSV</button> <button id="imprimir">Imprimir</button> <button id="reset">Restablecer datos de la Torre</button></span>
+    <span id="acciones"><a class="btnLink" href="https://mymtelecomunicacionessixseven-art.github.io/descuentos-quincena/" target="_blank" rel="noopener" title="Abre la página de descuentos de la quincena (préstamos y alquileres) en otra pestaña">Descuentos de la quincena ↗</a> <button id="csv">Descargar CSV</button> <button id="imprimir">Imprimir</button> <button id="reset">Restablecer datos de la Torre</button></span>
   </div>
   <div class="tw"><table id="tabPrin">
     <thead><tr><th>Técnico</th><th title="Marca para no aplicarle a este técnico la penalidad por averías de infancia">Exonerar</th><th>Modalidad</th><th class="n" title="Órdenes completadas en la Torre en el período (cuentan para la meta)">Realiz.</th><th class="n" title="Servicios que se pagan: todos los realizados">Pagados</th><th class="n">Infancia</th><th class="n">Bruto</th><th class="n">Préstamos</th><th class="n">Alquileres</th><th class="n">Pérdida <a href="#docsCaja" class="subirDoc" title="Subir documento de pérdida">+ doc.</a></th><th class="n">Herramientas</th><th class="n">Otros desc.</th><th class="n">Neto a pagar</th><th>Estado</th></tr></thead>
