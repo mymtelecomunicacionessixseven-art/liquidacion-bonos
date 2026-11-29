@@ -1,0 +1,14 @@
+[Unit]
+Description=Datos compartidos MYM (liquidación de bonos y descuentos de la quincena)
+After=network.target
+
+[Service]
+User=www-data
+Environment=MYM_DB=/var/lib/mym-datos/datos.db
+Environment=MYM_PUERTO=8093
+ExecStart=/usr/bin/python3 /opt/mym-datos/servidor.py
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target
