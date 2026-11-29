@@ -37,6 +37,20 @@ input[type=search],input[type=password]{background:var(--panel);border:1px solid
 .seg button.on{background:var(--azul);color:#fff}
 .caja{background:var(--panel);border:1px solid var(--linea);border-radius:8px;padding:12px 14px}
 .tw{overflow-x:auto;background:var(--panel);border:1px solid var(--linea);border-radius:8px}
+/* Detalle por servicio: compacto, encabezado y columna Técnico fijos, barra horizontal arriba */
+.detFijo{max-height:72vh;overflow:auto;scrollbar-width:none}
+.detFijo::-webkit-scrollbar{height:0}
+.barraSup{overflow-x:auto;overflow-y:hidden;height:14px;margin-bottom:2px}
+.barraSup>div{height:1px}
+#detServ{font-size:12px;width:100%}
+#detServ th,#detServ td{padding:4px 5px}
+#detServ th{white-space:normal;font-size:11px;letter-spacing:0;line-height:1.15;vertical-align:bottom;position:sticky;top:0;z-index:2}
+#detServ td{white-space:nowrap}
+#detServ tfoot td{position:sticky;bottom:0;background:var(--azul-t);z-index:2}
+#detServ th:first-child,#detServ td:first-child{position:sticky;left:0;background:var(--panel);z-index:3;box-shadow:1px 0 0 var(--linea)}
+#detServ th:first-child{background:var(--azul-t);z-index:4}
+#detServ tfoot td:first-child{background:var(--azul-t);z-index:4}
+#detServ .q{color:var(--suave);font-size:10.5px}
 table{border-collapse:collapse;width:100%}
 th{font-size:12.5px;text-transform:uppercase;letter-spacing:.3px;text-align:left;background:var(--azul-t);padding:8px 9px;white-space:nowrap}
 td{padding:6px 9px;border-top:1px solid var(--linea);vertical-align:middle}
@@ -98,7 +112,9 @@ details summary{cursor:pointer;font-weight:600}
   <div class="caja">
     <h2 style="margin:0 0 4px;font-size:18px">Detalle del cálculo por tipo de servicio</h2>
     <p class="mut" style="margin:0 0 8px">Cada casilla muestra cantidad × valor por servicio y, debajo, el subtotal. Cuentan todos los servicios realizados (completos en la Torre). Luego se aplican el × 2, la penalidad por infancia y los descuentos.</p>
-    <div class="tw"><table id="detServ"></table></div>
+    <p class="mut" style="margin:0 0 6px">Montos en soles. El encabezado y la columna Técnico quedan fijos al desplazarte.</p>
+    <div class="barraSup" id="detBarra"><div></div></div>
+    <div class="tw detFijo" id="detCaja"><table id="detServ"></table></div>
   </div>
   <details class="caja" id="tarifas" open><summary>Valores usados en el cálculo (editables)</summary><div id="tarCont"></div></details>
   <div class="dos">
@@ -182,19 +198,27 @@ function pintar(){
     return `<tr class="fila${ab?' abierta':''}" data-f="${esc(t.id)}"><td><b>${esc(corto(t.nombre))}</b></td><td style="white-space:nowrap"><label class="mut" title="No aplicarle a este técnico la penalidad por averías de infancia"><input type="checkbox" data-id="${esc(t.id)}" data-k="exInf" ${val(t,'exInf')?'checked':''}> Infancia</label></td><td><span class="chip ${t.modo==='planilla'?'neu':'ave'}">${MODO[t.modo]}</span></td><td class="n">${r.act}</td><td class="n"><b>${r.serv}</b>${r.act>r.serv?`<div class="mut">${r.act-r.serv} no se pagan</div>`:''}</td><td class="n">${pct(r.inf)}</td><td class="n">${sol(r.pago)}</td><td class="n">${num(t.id,'prest',val(t,'prest')||'')}</td><td class="n">${num(t.id,'alq',val(t,'alq')||'')}</td><td class="n">${num(t.id,'perd',val(t,'perd')||'')}</td><td class="n">${num(t.id,'herr',val(t,'herr')||'')}</td><td class="n">${sol(r.otros)}</td><td class="n"><b>${sol(r.neto)}</b>${r.saldo?`<div class="mut">Saldo ${sol(r.saldo)}</div>`:''}</td><td><span class="chip ${r.clase}">${esc(r.estado)}</span></td></tr>`+(ab?`<tr><td colspan="14" style="padding:0">${detalle(t,r)}</td></tr>`:'')}).join('')||'<tr><td colspan="14">Ningún técnico con ese filtro.</td></tr>';
   const S=k=>vis.reduce((s,x)=>s+x.r[k],0);
   $('#pie').innerHTML=`<tr><td colspan="3"><b>Total (${vis.length})</b></td><td class="n"><b>${S('act')}</b></td><td class="n"><b>${S('serv')}</b></td><td></td><td class="n"><b>${sol(S('pago'))}</b></td><td class="n">${sol(S('prest'))}</td><td class="n">${sol(S('alq'))}</td><td class="n">${sol(S('perd'))}</td><td class="n">${sol(S('herr'))}</td><td class="n">${sol(S('otros'))}</td><td class="n"><b>${sol(S('neto'))}</b></td><td></td></tr>`;
-  $('#detServ').innerHTML=detalleServicios(vis);
+  $('#detServ').innerHTML=detalleServicios(vis);ajustarBarra();
   $('#g1').innerHTML=barras('Neto a pagar por técnico',vis.map(x=>({n:corto(x.t.nombre),v:[x.r.pago,x.r.desc,x.r.neto]})),['Pago','Descuentos','Neto']);
   const tipos=[['Penalidad del cliente','penCli'],['Penalidad por infancia','penInf'],['Préstamos','prest'],['Alquileres','alq'],['Pérdida','perd'],['Herramientas','herr']];
   $('#g2').innerHTML=barras('Descuentos por tipo',tipos.map(([n,k])=>({n,v:[vis.filter(x=>x.t.modo==='planilla').reduce((s,x)=>s+x.r[k],0),vis.filter(x=>x.t.modo==='produccion').reduce((s,x)=>s+x.r[k],0)]})),['Planilla','Producción']);
 }
+/* Barra horizontal arriba del detalle, sincronizada con la tabla */
+function ajustarBarra(){const caja=$('#detCaja'),barra=$('#detBarra');barra.firstElementChild.style.width=caja.scrollWidth+'px';barra.hidden=caja.scrollWidth<=caja.clientWidth+1;barra.scrollLeft=caja.scrollLeft}
+(()=>{let mov=false;const sync=(a,b)=>a.addEventListener('scroll',()=>{if(mov){mov=false;return}mov=true;b.scrollLeft=a.scrollLeft});
+  sync($('#detBarra'),$('#detCaja'));sync($('#detCaja'),$('#detBarra'));addEventListener('resize',()=>{if(D)ajustarBarra()})})();
 function detalleServicios(vis){
-  const celda=(c,v)=>c?`<td class="n"><div class="mut">${c} × ${sol(v)}</div><b>${sol(c*v)}</b></td>`:'<td class="n mut">—</td>';
-  const m=x=>x?`<td class="n">${sol(x)}</td>`:'<td class="n mut">—</td>';
-  const cab=`<thead><tr><th>Técnico</th>${CONC.map(([,n])=>`<th class="n">${n}</th>`).join('')}<th class="n">Pago regular</th><th class="n">Factor</th><th class="n">Pago</th><th class="n">Penalidad infancia</th><th class="n">Penalidad cliente</th><th class="n">Préstamos</th><th class="n">Alquileres</th><th class="n">Pérdida</th><th class="n">Herramientas</th><th class="n">Neto</th></tr></thead>`;
+  /* Vista compacta: montos sin "S/" y nombres de columna cortos (el nombre completo va en el título) */
+  const nf=x=>(+x||0).toLocaleString('es-PE',{maximumFractionDigits:2});
+  const CORTO={hor:'Horiz.',ver:'Vert.',b2b:'B2B',ave:'Av. sin cab.',rec:'Av. con cab.',rut:'Rutinas',te:'Trasl. ext.',ti:'Trasl. int.',ce:'Cambio equipo'};
+  const celda=(c,v)=>c?`<td class="n"><div class="q">${c}×${nf(v)}</div><b>${nf(c*v)}</b></td>`:'<td class="n mut">—</td>';
+  const m=x=>x?`<td class="n">${nf(x)}</td>`:'<td class="n mut">—</td>';
+  const th=(t,full)=>`<th class="n" title="${esc(full||t)}">${esc(t)}</th>`;
+  const cab=`<thead><tr><th>Técnico</th>${CONC.map(([k,n])=>th(CORTO[k]||n,n)).join('')}${th('Regular','Pago regular')}${th('Factor')}${th('Pago')}${th('Pen. infancia','Penalidad por infancia')}${th('Pen. cliente','Penalidad del cliente')}${th('Prést.','Préstamos')}${th('Alquil.','Alquileres')}${th('Pérdida')}${th('Herram.','Herramientas')}${th('Neto')}</tr></thead>`;
   const cuerpo=vis.map(({t,r})=>{const tar=TAR[t.modo],f=r.pago===0&&r.bruto>0?'× 0':r.x2?'× 2':'× 1';
-    return `<tr><td><b>${esc(corto(t.nombre))}</b><div class="mut">${MODO[t.modo]}</div></td>${CONC.map(([k])=>celda(r.c[k],+tar[k]||0)).join('')}<td class="n">${sol(r.bruto)}</td><td class="n"><span class="chip ${f==='× 0'?'mal':f==='× 2'?'ok':'neu'}" title="${esc(r.estado)}">${f}</span></td><td class="n">${sol(r.pago)}</td>${m(r.penInf)}${m(r.penCli)}${m(r.prest)}${m(r.alq)}${m(r.perd)}${m(r.herr)}<td class="n"><b>${sol(r.neto)}</b></td></tr>`}).join('');
+    return `<tr><td title="${esc(t.nombre)} · ${MODO[t.modo]}"><b>${esc(corto(t.nombre))}</b> <span class="q">${t.modo==='planilla'?'Pl.':'Prod.'}</span></td>${CONC.map(([k])=>celda(r.c[k],+tar[k]||0)).join('')}<td class="n">${nf(r.bruto)}</td><td class="n"><span class="chip ${f==='× 0'?'mal':f==='× 2'?'ok':'neu'}" title="${esc(r.estado)}">${f}</span></td><td class="n">${nf(r.pago)}</td>${m(r.penInf)}${m(r.penCli)}${m(r.prest)}${m(r.alq)}${m(r.perd)}${m(r.herr)}<td class="n"><b>${nf(r.neto)}</b></td></tr>`}).join('');
   const S=k=>vis.reduce((s,x)=>s+x.r[k],0),SC=k=>vis.reduce((s,x)=>s+x.r.c[k],0),SM=k=>vis.reduce((s,x)=>s+x.r.c[k]*(+TAR[x.t.modo][k]||0),0);
-  const pie=`<tfoot><tr><td><b>Total</b></td>${CONC.map(([k])=>`<td class="n"><div class="mut">${SC(k)} serv.</div><b>${sol(SM(k))}</b></td>`).join('')}<td class="n"><b>${sol(S('bruto'))}</b></td><td></td><td class="n"><b>${sol(S('pago'))}</b></td>${['penInf','penCli','prest','alq','perd','herr'].map(k=>`<td class="n">${sol(S(k))}</td>`).join('')}<td class="n"><b>${sol(S('neto'))}</b></td></tr></tfoot>`;
+  const pie=`<tfoot><tr><td><b>Total</b></td>${CONC.map(([k])=>`<td class="n"><div class="q">${SC(k)} serv.</div><b>${nf(SM(k))}</b></td>`).join('')}<td class="n"><b>${nf(S('bruto'))}</b></td><td></td><td class="n"><b>${nf(S('pago'))}</b></td>${['penInf','penCli','prest','alq','perd','herr'].map(k=>`<td class="n">${nf(S(k))}</td>`).join('')}<td class="n"><b>${nf(S('neto'))}</b></td></tr></tfoot>`;
   return cab+'<tbody>'+cuerpo+'</tbody>'+pie;
 }
 function detalle(t,r){
