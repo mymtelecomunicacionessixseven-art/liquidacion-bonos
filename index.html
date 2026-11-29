@@ -116,6 +116,22 @@ details summary{cursor:pointer;font-weight:600}
     <div class="barraSup" id="detBarra"><div></div></div>
     <div class="tw detFijo" id="detCaja"><table id="detServ"></table></div>
   </div>
+  <div class="caja" id="docsCaja">
+    <h2 style="margin:0 0 4px;font-size:18px">Documentos de pérdida</h2>
+    <p class="mut" style="margin:0 0 8px">Notificaciones de descuento por pérdida de herramientas o materiales. Se descuenta en "Pérdida" la cuota cuya fecha cae dentro del período del técnico y hasta la fecha de pago (<span id="docPago"></span>).</p>
+    <div class="tw"><table id="docsTabla"></table></div>
+    <details style="margin-top:10px"><summary>Cargar documento de pérdida</summary>
+      <form id="fDoc" class="det" style="background:none;padding:10px 0 0">
+        <div><label class="campo"><span>Técnico</span><select id="dTec" required></select></label>
+          <label class="campo"><span>N.º de documento</span><input id="dNum" required placeholder="ND-2026-012"></label>
+          <label class="campo"><span>Bien</span><input id="dBien" required placeholder="Celular (pérdida)"></label>
+          <label class="campo"><span>Monto total S/</span><input id="dTot" type="number" min="0" step="0.01" required></label></div>
+        <div><label>Cronograma: una cuota por línea, fecha y monto<br><textarea id="dCuo" rows="6" style="width:100%;font:inherit" placeholder="08/12/2026 141.66&#10;08/01/2027 141.66" required></textarea></label></div>
+        <div><label class="campo"><span>Archivo PDF</span><input id="dPdf" type="file" accept="application/pdf"></label>
+          <p class="mut">El documento cargado aquí se guarda solo en este navegador. Para que lo vean todos, pásalo a Claude para incluirlo en los datos cifrados.</p>
+          <button class="pri">Guardar documento</button> <span id="dMsg" class="mut"></span></div>
+      </form></details>
+  </div>
   <details class="caja" id="tarifas" open><summary>Valores usados en el cálculo (editables)</summary><div id="tarCont"></div></details>
   <div class="dos">
     <div class="caja"><div id="g1"></div></div>
@@ -164,7 +180,7 @@ function calc(t){
   const cesado=R.cese&&!!val(t,'cesado'),faltas=+val(t,'faltas')||0,memo=!!val(t,'memo'),x2v=!!val(t,'x2');
   const infAplica=!e.exInf&&inf>TAR.infMax;
   const garAnt=0; /* §6.7 sin efecto desde el 28/11/2026: ya no se descuenta la garantía de una instalación pagada antes */
-  const penCli=R.penCli?+val(t,'penCli')||0:0,prest=+val(t,'prest')||0,alq=+val(t,'alq')||0,perd=+val(t,'perd')||0,herr=+val(t,'herr')||0;
+  const penCli=R.penCli?+val(t,'penCli')||0:0,prest=+val(t,'prest')||0,alq=+val(t,'alq')||0,perdMan=+val(t,'perd')||0,perdDoc=cuotasDoc(t).monto,perd=perdMan+perdDoc,herr=+val(t,'herr')||0;
   let pago=0,estado='',clase='ok',penInf=0,x2=false;
   if(t.modo==='planilla'){
     const bloq=cesado?'Cesado':R.infPlan&&infAplica?'Infancia mayor al máximo':R.faltas&&faltas>=TAR.faltasMax?'Inasistencias':R.memo&&memo?'Memorándum':'';
@@ -179,7 +195,7 @@ function calc(t){
   const neto=cesado?0:Math.max(0,pago-desc),saldo=cesado?0:Math.max(0,desc-pago);
   if(!cesado&&pago>0&&neto===0){estado='Descuentos cubren el pago';clase='ave'}
   if(!pago&&!cesado&&clase==='ok'){estado='Sin pago';clase='neu'}
-  return {nSinActa,c,bruto,pago,inst,gar,inf,cod,serv,act,garAnt,penCli,penInf,prest,alq,perd,herr,otros,desc,neto,saldo,estado,clase,x2,cesado,faltas,memo,x2v};
+  return {nSinActa,c,bruto,pago,inst,gar,inf,cod,serv,act,garAnt,penCli,penInf,prest,alq,perd,perdMan,perdDoc,herr,otros,desc,neto,saldo,estado,clase,x2,cesado,faltas,memo,x2v};
 }
 
 /* ---------- Vista ---------- */
@@ -195,10 +211,10 @@ function pintar(){
   av.push('Registra a mano lo que la Torre no trae: códigos observados, inasistencias, memorándums y penalidades del cliente.');
   $('#avisos').innerHTML='<ul>'+av.map(a=>'<li>'+a+'</li>').join('')+'</ul>';
   $('#tabla').innerHTML=vis.map(({t,r})=>{const ab=ABIERTA===t.id;
-    return `<tr class="fila${ab?' abierta':''}" data-f="${esc(t.id)}"><td><b>${esc(corto(t.nombre))}</b></td><td style="white-space:nowrap"><label class="mut" title="No aplicarle a este técnico la penalidad por averías de infancia"><input type="checkbox" data-id="${esc(t.id)}" data-k="exInf" ${val(t,'exInf')?'checked':''}> Infancia</label></td><td><span class="chip ${t.modo==='planilla'?'neu':'ave'}">${MODO[t.modo]}</span></td><td class="n">${r.act}</td><td class="n"><b>${r.serv}</b>${r.act>r.serv?`<div class="mut">${r.act-r.serv} no se pagan</div>`:''}</td><td class="n">${pct(r.inf)}</td><td class="n">${sol(r.pago)}</td><td class="n">${num(t.id,'prest',val(t,'prest')||'')}</td><td class="n">${num(t.id,'alq',val(t,'alq')||'')}</td><td class="n">${num(t.id,'perd',val(t,'perd')||'')}</td><td class="n">${num(t.id,'herr',val(t,'herr')||'')}</td><td class="n">${sol(r.otros)}</td><td class="n"><b>${sol(r.neto)}</b>${r.saldo?`<div class="mut">Saldo ${sol(r.saldo)}</div>`:''}</td><td><span class="chip ${r.clase}">${esc(r.estado)}</span></td></tr>`+(ab?`<tr><td colspan="14" style="padding:0">${detalle(t,r)}</td></tr>`:'')}).join('')||'<tr><td colspan="14">Ningún técnico con ese filtro.</td></tr>';
+    return `<tr class="fila${ab?' abierta':''}" data-f="${esc(t.id)}"><td><b>${esc(corto(t.nombre))}</b></td><td style="white-space:nowrap"><label class="mut" title="No aplicarle a este técnico la penalidad por averías de infancia"><input type="checkbox" data-id="${esc(t.id)}" data-k="exInf" ${val(t,'exInf')?'checked':''}> Infancia</label></td><td><span class="chip ${t.modo==='planilla'?'neu':'ave'}">${MODO[t.modo]}</span></td><td class="n">${r.act}</td><td class="n"><b>${r.serv}</b>${r.act>r.serv?`<div class="mut">${r.act-r.serv} no se pagan</div>`:''}</td><td class="n">${pct(r.inf)}</td><td class="n">${sol(r.pago)}</td><td class="n">${num(t.id,'prest',val(t,'prest')||'')}</td><td class="n">${num(t.id,'alq',val(t,'alq')||'')}</td><td class="n">${num(t.id,'perd',val(t,'perd')||'')}${r.perdDoc?`<div class="mut" title="Cuota de documento de pérdida que vence en el período">+ ${sol(r.perdDoc)} doc.</div>`:''}</td><td class="n">${num(t.id,'herr',val(t,'herr')||'')}</td><td class="n">${sol(r.otros)}</td><td class="n"><b>${sol(r.neto)}</b>${r.saldo?`<div class="mut">Saldo ${sol(r.saldo)}</div>`:''}</td><td><span class="chip ${r.clase}">${esc(r.estado)}</span></td></tr>`+(ab?`<tr><td colspan="14" style="padding:0">${detalle(t,r)}</td></tr>`:'')}).join('')||'<tr><td colspan="14">Ningún técnico con ese filtro.</td></tr>';
   const S=k=>vis.reduce((s,x)=>s+x.r[k],0);
   $('#pie').innerHTML=`<tr><td colspan="3"><b>Total (${vis.length})</b></td><td class="n"><b>${S('act')}</b></td><td class="n"><b>${S('serv')}</b></td><td></td><td class="n"><b>${sol(S('pago'))}</b></td><td class="n">${sol(S('prest'))}</td><td class="n">${sol(S('alq'))}</td><td class="n">${sol(S('perd'))}</td><td class="n">${sol(S('herr'))}</td><td class="n">${sol(S('otros'))}</td><td class="n"><b>${sol(S('neto'))}</b></td><td></td></tr>`;
-  $('#detServ').innerHTML=detalleServicios(vis);ajustarBarra();
+  $('#detServ').innerHTML=detalleServicios(vis);ajustarBarra();pintarDocs();
   $('#g1').innerHTML=barras('Neto a pagar por técnico',vis.map(x=>({n:corto(x.t.nombre),v:[x.r.pago,x.r.desc,x.r.neto]})),['Pago','Descuentos','Neto']);
   const tipos=[['Penalidad del cliente','penCli'],['Penalidad por infancia','penInf'],['Préstamos','prest'],['Alquileres','alq'],['Pérdida','perd'],['Herramientas','herr']];
   $('#g2').innerHTML=barras('Descuentos por tipo',tipos.map(([n,k])=>({n,v:[vis.filter(x=>x.t.modo==='planilla').reduce((s,x)=>s+x.r[k],0),vis.filter(x=>x.t.modo==='produccion').reduce((s,x)=>s+x.r[k],0)]})),['Planilla','Producción']);
@@ -232,7 +248,7 @@ function detalle(t,r){
   ${t.modo==='planilla'?`${f('real',`Actividades realizadas (meta ${TAR.meta}): ${r.act>=TAR.meta?'llega':'faltan '+(TAR.meta-r.act)}`,r.act)}${f('faltas','Inasistencias injustificadas',val(t,'faltas')||'')}${chk('memo','Memorándum o falta de conducta')}`:`${f('cod','Códigos ejecutados',val(t,'cod'))}<div class="campo"><span>Penalidad por infancia</span><b>${sol(r.penInf)}</b></div>`}
   ${r.nSinActa?`<div class="campo"><span>Órdenes sin foto de acta en la Torre (ya incluidas en el pago)</span><span class="chip neu">${r.nSinActa}</span></div>`:''}
   ${chk('exInf','Exonerar de la penalidad por infancia')}${chk('cesado','Cesó antes de la fecha de pago')}</div>
-  <div><h3>Descuentos</h3>${f('penCli','Penalidad del cliente',val(t,'penCli')||'')}${f('prest','Préstamos',val(t,'prest')||'')}${f('alq','Alquileres',val(t,'alq')||'')}${f('perd','Pérdida',val(t,'perd')||'')}${f('herr','Herramientas',val(t,'herr')||'')}
+  <div><h3>Descuentos</h3>${f('penCli','Penalidad del cliente',val(t,'penCli')||'')}${f('prest','Préstamos',val(t,'prest')||'')}${f('alq','Alquileres',val(t,'alq')||'')}${f('perd','Pérdida (otros, manual)',val(t,'perd')||'')}${r.perdDoc?`<div class="campo"><span>Pérdida por documento (cuota del período)</span><b>${sol(r.perdDoc)}</b></div>`:''}${f('herr','Herramientas',val(t,'herr')||'')}
   <div class="campo"><b>Total descuentos</b><b>${sol(r.desc)}</b></div><div class="campo"><b>Neto a pagar</b><b>${sol(r.neto)}</b></div>${r.saldo?`<div class="campo"><span>Saldo para meses siguientes</span><b>${sol(r.saldo)}</b></div>`:''}</div>
   <div><h3>Observaciones de la Torre</h3><p class="mut" style="margin:0">${esc(t.obs||'Sin observaciones.')}</p></div></div>`;
 }
@@ -257,6 +273,38 @@ function pintarTarifas(){
   <p class="mut">Fuente: ${esc(D.fuente)} Corte al ${fec(D.corte)}.</p></div></div>`;
 }
 
+/* ---------- Documentos de pérdida ---------- */
+const DOCS_LOCAL='mym.liquidacion.docs';
+const docsLocales=()=>{try{return JSON.parse(localStorage.getItem(DOCS_LOCAL)||'[]')}catch(e){return []}};
+const docsTodos=()=>[...(D.docs||[]),...docsLocales().map(x=>({...x,local:true}))];
+const fecL=f=>f.slice(8)+'/'+f.slice(5,7)+'/'+f.slice(0,4);
+function ventana(t){return [D.periodos[t.modo][0],D.pago||D.corte]}
+function cuotasDoc(t){const [ini,fin]=ventana(t);let monto=0;const det=[];
+  for(const d of docsTodos())if(d.tecnicoId===t.id)for(const c of d.cuotas||[])if(c.fecha>=ini&&c.fecha<=fin){monto+=+c.monto||0;det.push({doc:d.num,...c})}
+  return {monto:Math.round(monto*100)/100,det}}
+function pintarDocs(){
+  $('#docPago').textContent=fecL(D.pago||D.corte);
+  const filas=docsTodos().map(d=>{const t=D.tecnicos.find(x=>x.id===d.tecnicoId);const [ini,fin]=t?ventana(t):['',''];
+    const cu=(d.cuotas||[]).map(c=>{const ahora=c.fecha>=ini&&c.fecha<=fin,antes=c.fecha<ini;return `<span class="chip ${ahora?'ave':antes?'neu':''}" title="${ahora?'Se descuenta en esta liquidación':antes?'Fecha anterior al período':'Cuota futura'}">${c.n}. ${fecL(c.fecha)} · ${sol(c.monto)}</span>`}).join(' ');
+    const ahora=t?cuotasDoc({...t,id:t.id}).det.filter(x=>x.doc===d.num).reduce((s,x)=>s+x.monto,0):0;
+    return `<tr><td><b>${esc(d.num)}</b>${d.local?' <span class="chip neu">solo este navegador</span>':''}<div class="mut">${esc(d.bien||'')}</div></td><td>${esc(t?corto(t.nombre):d.nombre||'')}</td><td class="n">${sol(d.total)}</td><td style="white-space:normal">${cu}</td><td class="n"><b>${sol(ahora)}</b></td><td>${d.pdf?`<button data-verdoc="${esc(d.id)}">Ver PDF</button>`:'<span class="mut">Sin archivo</span>'}${d.local?` <button data-borrardoc="${esc(d.id)}">Quitar</button>`:''}</td></tr>`}).join('');
+  $('#docsTabla').innerHTML=`<thead><tr><th>Documento</th><th>Técnico</th><th class="n">Total</th><th>Cronograma</th><th class="n">Se descuenta ahora</th><th></th></tr></thead><tbody>${filas||'<tr><td colspan="6" class="mut">Sin documentos.</td></tr>'}</tbody>`;
+  const sel=$('#dTec');if(!sel.options.length)sel.innerHTML=D.tecnicos.map(t=>`<option value="${esc(t.id)}">${esc(corto(t.nombre))} · ${MODO[t.modo]}</option>`).join('');
+}
+function verDoc(id){const d=docsTodos().find(x=>x.id===id);if(!d||!d.pdf)return;
+  const b=Uint8Array.from(atob(d.pdf),c=>c.charCodeAt(0));const u=URL.createObjectURL(new Blob([b],{type:'application/pdf'}));
+  const w=window.open(u,'_blank');if(!w){const a=document.createElement('a');a.href=u;a.download=d.archivo||(d.num+'.pdf');a.click()}setTimeout(()=>URL.revokeObjectURL(u),60000)}
+document.addEventListener('click',e=>{const v=e.target.closest('[data-verdoc]');if(v){verDoc(v.dataset.verdoc);return}
+  const b=e.target.closest('[data-borrardoc]');if(b){if(!confirm('¿Quitar este documento de este navegador?'))return;localStorage.setItem(DOCS_LOCAL,JSON.stringify(docsLocales().filter(x=>x.id!==b.dataset.borrardoc)));pintar()}});
+$('#fDoc').addEventListener('submit',async e=>{e.preventDefault();const msg=$('#dMsg');
+  const cuotas=$('#dCuo').value.split(/\n+/).map(l=>l.trim()).filter(Boolean).map((l,i)=>{const m=l.match(/(\d{1,2})\/(\d{1,2})\/(\d{4})\s+([\d.,]+)/);if(!m)throw new Error('Línea '+(i+1)+': usa "dd/mm/aaaa monto"');return {n:i+1,fecha:`${m[3]}-${m[2].padStart(2,'0')}-${m[1].padStart(2,'0')}`,monto:+m[4].replace(',','.')}});
+  try{const tot=+$('#dTot').value,suma=cuotas.reduce((s,c)=>s+c.monto,0);if(Math.abs(suma-tot)>0.05&&!confirm(`Las cuotas suman ${sol(suma)} y el total es ${sol(tot)}. ¿Guardar igual?`))return;
+    let pdf=null,archivo=null;const f=$('#dPdf').files[0];
+    if(f){if(f.size>3e6)throw new Error('El PDF pesa más de 3 MB');pdf=await new Promise((ok,mal)=>{const r=new FileReader();r.onload=()=>ok(String(r.result).split(',')[1]);r.onerror=mal;r.readAsDataURL(f)});archivo=f.name}
+    const t=D.tecnicos.find(x=>x.id===$('#dTec').value);
+    const doc={id:'L'+Date.now(),num:$('#dNum').value.trim(),tecnicoId:t.id,nombre:t.nombre,bien:$('#dBien').value.trim(),total:tot,cuotas,archivo,pdf};
+    localStorage.setItem(DOCS_LOCAL,JSON.stringify([...docsLocales(),doc]));e.target.reset();msg.textContent='Documento guardado.';pintar()}
+  catch(err){msg.textContent=err.name==='QuotaExceededError'?'No hay espacio en este navegador para el PDF.':err.message}});
 /* ---------- Guardado local ---------- */
 function guardar(){try{localStorage.setItem(CLAVE_ED,JSON.stringify({ED,TAR}))}catch(e){}}
 function cargar(){try{const g=JSON.parse(localStorage.getItem(CLAVE_ED)||'null');if(g){ED=g.ED||{};/* Tarifas guardadas con una versión anterior: se toman las vigentes */TAR=(g.TAR||{}).ver===TAR0.ver?{...structuredClone(TAR0),...g.TAR}:{...structuredClone(TAR0),reglas:(g.TAR||{}).reglas||TAR0.reglas};TAR.reglas={...TAR0.reglas,...(g.TAR||{}).reglas}}}catch(e){}}
