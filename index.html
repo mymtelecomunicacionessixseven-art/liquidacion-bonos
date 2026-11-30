@@ -147,7 +147,7 @@ details summary{cursor:pointer;font-weight:600}
     <div class="seg" id="seg"><button data-m="" class="on">Todos</button><button data-m="planilla">Planilla</button><button data-m="produccion">Producción</button></div>
     <input type="search" id="buscar" placeholder="Buscar técnico" aria-label="Buscar técnico">
     <span class="esp"></span>
-    <span id="acciones"><button id="csv">Descargar CSV</button> <button id="imprimir">Imprimir</button> <button id="reset">Restablecer datos de la Torre</button></span>
+    <span id="acciones"><button id="xlsx">Descargar Excel</button> <button id="csv">Descargar CSV</button> <button id="imprimir">Imprimir</button> <button id="reset">Restablecer datos de la Torre</button></span>
   </div>
   <div class="tw"><table id="tabPrin">
     <thead><tr><th>Técnico</th><th title="Marca para no aplicarle a este técnico la penalidad por averías de infancia">Exonerar</th><th>Modalidad</th><th class="n" title="Órdenes completadas en la Torre en el período (cuentan para la meta)">Realiz.</th><th class="n" title="Servicios que se pagan: todos los realizados">Pagados</th><th class="n">Infancia</th><th class="n">Bruto</th><th class="n">Préstamos</th><th class="n">Alquileres</th><th class="n">Pérdida <a href="#docsCaja" class="subirDoc" title="Subir documento de pérdida">+ doc.</a></th><th class="n">Herramientas</th><th class="n">Otros desc.</th><th class="n">Neto a pagar</th><th>Estado</th></tr></thead>
@@ -452,6 +452,56 @@ $('#csv').onclick=()=>{
   const rows=D.tecnicos.map(t=>{const r=calc(t);return [t.nombre,MODO[t.modo],...CONC.map(([k])=>r.c[k]),(100*r.inf).toFixed(1),r.pago,r.garAnt,r.penCli,r.penInf,r.prest,r.alq,r.perd,r.herr,r.desc,r.neto,r.saldo,r.estado]});
   const csv='﻿'+[h,...rows].map(r=>r.map(v=>{let s=String(v??'');if(/^[=+\-@]/.test(s))s="'"+s;return '"'+s.replace(/"/g,'""')+'"'}).join(';')).join('\r\n');
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download='liquidacion-'+D.corte+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)};
+
+/* ---------- Exportar a Excel: todas las hojas con lo que se ve en la página (ediciones, quincena y cambios de fecha incluidos) ---------- */
+function cargarSheetJS(){return window.XLSX?Promise.resolve(window.XLSX):new Promise((ok,mal)=>{const s=document.createElement('script');
+  s.src='https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';s.onload=()=>window.XLSX?ok(window.XLSX):mal(new Error('no cargó'));s.onerror=()=>mal(new Error('sin conexión con cdnjs'));document.head.appendChild(s)})}
+function hojaExcel(X,filas,anchos,fmtCols){
+  const ws=X.utils.aoa_to_sheet(filas);ws['!cols']=anchos.map(w=>({wch:w}));
+  const rg=X.utils.decode_range(ws['!ref']);
+  for(let R=1;R<=rg.e.r;R++)for(const C of fmtCols||[]){const c=ws[X.utils.encode_cell({r:R,c:C})];if(c&&c.t==='n')c.z='#,##0.00'}
+  ws['!autofilter']={ref:X.utils.encode_range({s:{r:0,c:0},e:{r:rg.e.r,c:rg.e.c}})};
+  return ws}
+async function exportarExcel(){
+  let X;try{X=await cargarSheetJS()}catch(e){toast('No se pudo preparar el Excel ('+e.message+'). Usa "Descargar CSV".');return}
+  const pago=D.pago||D.corte,todos=D.tecnicos.map(t=>({t,r:calc(t)})),n2=v=>r2(+v||0),wb=X.utils.book_new();
+  /* 1. Liquidación */
+  const cab=['Técnico','Modalidad','Periodo','Realizadas','Pagados','Infancia %','Bruto','Factor','Pago','Préstamos','  de ellos: agregados en quincena','  de ellos: cambio de fecha','Alquileres','  de ellos: agregados en quincena','  de ellos: cambio de fecha','Pérdida','  de ellos: cuota de documento','  de ellos: cambio de fecha','Herramientas','  de ellos: cambio de fecha','Penalidad por infancia','Penalidad del cliente','Total descuentos','Neto a pagar','Saldo para siguientes pagos','Estado','Celular','Correo'];
+  const filas=[cab];
+  for(const {t,r} of todos){const q=r.Q,rep=q.rep;
+    filas.push([t.nombre,MODO[t.modo],fec(D.periodos[t.modo][0])+' al '+fec(D.corte),r.act,r.serv,n2(100*r.inf),n2(r.bruto),r.pago===0&&r.bruto>0?'× 0':r.x2?'× 2':'× 1',n2(r.pago),
+      n2(r.prest),n2(q.prest-rep.prest),n2(rep.prest),n2(r.alq),n2(q.alq-rep.alq),n2(rep.alq),n2(r.perd),n2(r.perdDoc),n2(rep.perd),n2(r.herr),n2(rep.herr),n2(r.penInf),n2(r.penCli),n2(r.desc),n2(r.neto),n2(r.saldo),r.estado,String(val(t,'cel')||''),String(val(t,'email')||'')])}
+  const S=i=>n2(filas.slice(1).reduce((s,f)=>s+(+f[i]||0),0));
+  filas.push(['Total ('+todos.length+')','','',S(3),S(4),'',S(6),'',S(8),S(9),S(10),S(11),S(12),S(13),S(14),S(15),S(16),S(17),S(18),S(19),S(20),S(21),S(22),S(23),S(24),'','','']);
+  X.utils.book_append_sheet(wb,hojaExcel(X,filas,[30,11,24,10,9,9,11,7,11,11,12,12,11,12,12,10,12,12,12,12,12,12,13,12,13,26,12,30],[6,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24]),'Liquidación');
+  /* 2. Servicios: cantidad, tarifa y subtotal por concepto */
+  const cs=['Técnico','Modalidad'];for(const [,n] of CONC)cs.push(n+' (cant.)',n+' (tarifa)',n+' (S/)');cs.push('Bruto','Factor','Pago');
+  const fs=[cs];for(const {t,r} of todos){const tar=TAR[t.modo],f=[t.nombre,MODO[t.modo]];for(const [k] of CONC)f.push(r.c[k]||0,+tar[k]||0,n2((r.c[k]||0)*(+tar[k]||0)));f.push(n2(r.bruto),r.pago===0&&r.bruto>0?'× 0':r.x2?'× 2':'× 1',n2(r.pago));fs.push(f)}
+  X.utils.book_append_sheet(wb,hojaExcel(X,fs,[30,11,...CONC.flatMap(()=>[8,8,10]),11,7,11],[...CONC.flatMap((_,i)=>[3+3*i,4+3*i]),2+3*CONC.length,4+3*CONC.length]),'Servicios');
+  /* 3. Cambios de fecha de pago */
+  const fc=[['Técnico','Descuento','Monto','Fecha original','Nueva fecha','Efecto en el pago del '+fec(pago),'Motivo','Registrado']];
+  for(const x of [...QREP].sort((a,b)=>a.tecnico.localeCompare(b.tecnico)||a.de.localeCompare(b.de)))fc.push([x.tecnico,CONC_REP[x.concepto],n2(x.monto),fec(x.de),fec(x.a),x.de===pago?'Sale de este pago':x.a===pago?'Entra en este pago':'Otra fecha',x.motivo,x.creado?x.creado.slice(0,16).replace('T',' '):'']);
+  if(fc.length===1)fc.push(['Sin cambios de fecha registrados']);
+  X.utils.book_append_sheet(wb,hojaExcel(X,fc,[32,13,11,13,13,20,40,17],[2]),'Cambios de fecha');
+  /* 4. Descuentos agregados en la página de quincena */
+  const fq=[['Técnico','Tipo','Detalle','Monto total','Cuota','Fecha de descuento','Importe','¿En este pago?']];
+  for(const n of QUIN){if(!n||!Array.isArray(n.fechas))continue;const cs2=cuotasQ(n);cs2.forEach((c,i)=>fq.push([n.tecnico,n.tipo,n.detalle||'',n2(n.monto),(i+1)+' de '+cs2.length,fec(c.f),n2(c.imp),YA_INCLUIDOS.has(n.id)?'Ya incluido en los datos base':c.f===pago?'Sí':'No']))}
+  if(fq.length===1)fq.push(['Sin descuentos agregados']);
+  X.utils.book_append_sheet(wb,hojaExcel(X,fq,[32,22,30,12,8,14,11,26],[3,6]),'Descuentos quincena');
+  /* 5. Documentos de pérdida */
+  const fd=[['Documento','Técnico','Bien','Total','Cuota','Fecha','Monto','¿En este pago?']];
+  for(const d of docsTodos()){const t=D.tecnicos.find(x=>x.id===d.tecnicoId)||{};const [ini,fin]=t.id?ventana(t):['',''];
+    for(const c of d.cuotas||[])fd.push([d.num,t.nombre||d.nombre||'',d.bien||'',n2(d.total),c.n||'',fec(c.fecha),n2(c.monto),c.fecha>=ini&&c.fecha<=fin?'Sí':'No'])}
+  if(fd.length===1)fd.push(['Sin documentos de pérdida']);
+  X.utils.book_append_sheet(wb,hojaExcel(X,fd,[14,32,22,11,7,12,11,14],[3,6]),'Documentos de pérdida');
+  /* 6. Información del corte y reglas usadas */
+  const fi=[['Dato','Valor'],['Empresa','M&M Telecomunicaciones'],['Corte',fec(D.corte)],['Fecha de pago',fec(pago)],['Planilla',fec(D.periodos.planilla[0])+' al '+fec(D.periodos.planilla[1])],['Producción',fec(D.periodos.produccion[0])+' al '+fec(D.periodos.produccion[1])],['Fuente',D.fuente],['Exportado',new Date().toLocaleString('es-PE')],['Meta duplicadora (planilla)',TAR.meta],['Infancia máxima %',n2(TAR.infMax*100)],['Penalidad por código (producción)',TAR.penCod]];
+  for(const [k,n] of REGLAS)fi.push(['Regla: '+n,TAR.reglas[k]?'Se aplica':'Desactivada']);
+  X.utils.book_append_sheet(wb,hojaExcel(X,fi,[70,40],[]),'Información');
+  X.writeFile(wb,'liquidacion-'+D.corte+'.xlsx',{compression:true});
+  toast('Excel descargado');
+}
+$('#xlsx').onclick=()=>exportarExcel();
 
 /* ---------- Hojas: liquidación y otras páginas de MYM en el mismo link ---------- */
 const MARCOS={};
