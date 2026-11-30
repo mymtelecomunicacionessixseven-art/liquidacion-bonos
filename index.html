@@ -255,7 +255,7 @@ function pintar(){
   const todos=D.tecnicos.map(t=>({t,r:calc(t)})),vis=filas().map(t=>({t,r:calc(t)}));
   const tot=m=>todos.filter(x=>!m||x.t.modo===m).reduce((s,x)=>s+x.r.neto,0);
   const desc=todos.reduce((s,x)=>s+x.r.desc,0),cob=todos.filter(x=>x.r.neto>0).length;
-  $('#kpis').innerHTML=[[sol(tot('')),'Total neto a pagar'],[sol(tot('planilla')),'Planilla · '+fec(D.periodos.planilla[0])+' al '+fec(D.periodos.planilla[1])],[sol(tot('produccion')),'Producción · '+fec(D.periodos.produccion[0])+' al '+fec(D.periodos.produccion[1])],[sol(desc),'Descuentos y penalidades'],[cob+' de '+todos.length,'Personas que cobran']].map(([b,s])=>`<div class="kpi"><b>${b}</b><span>${esc(s)}</span></div>`).join('');
+  $('#kpis').innerHTML=[[sol(tot('')),'Total neto a pagar'],[sol(tot('planilla')),'Planilla · '+fec(D.periodos.planilla[0])+' al '+fec(D.periodos.planilla[1])],[sol(tot('produccion')),'Producción · '+fec(D.periodos.produccion[0])+' al '+fec(D.periodos.produccion[1])],[sol(desc),'Descuentos y penalidades'],[cob+' de '+todos.length,'Técnicos que cobran']].map(([b,s])=>`<div class="kpi"><b>${b}</b><span>${esc(s)}</span></div>`).join('');
   const sinCl=D.tecnicos.reduce((s,t)=>s+(t.sinOrig||0),0),av=[];
   if(sinCl)av.push(`<b>${sinCl} instalaciones sin clasificar</b> (la Torre no dice si son horizontales o verticales) están sumadas en Horizontal. Si alguna es vertical, pásala de Horizontal a Vertical en el técnico.`);
   av.push('Registra a mano lo que la Torre no trae: códigos observados, inasistencias, memorándums y penalidades del cliente.');
@@ -649,6 +649,8 @@ async function abrir(clave){
   const key=await crypto.subtle.deriveKey({name:'PBKDF2',salt:bytes(ENC.salt),iterations:ENC.it,hash:'SHA-256'},base,{name:'AES-GCM',length:256},false,['decrypt']);
   D=JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:bytes(ENC.iv)},key,bytes(ENC.data))));
   /* Decidido el 28/11: las instalaciones sin clasificar (sin horizontal ni vertical en la Torre) se suman a horizontal */
+  /* Esta liquidación es de bonos y producción: solo técnicos. Torre, almacén y administración van en Descuentos de la quincena */
+  D.tecnicos=D.tecnicos.filter(t=>!t.area||t.area==='Técnico');
   for(const t of D.tecnicos){t.sinOrig=t.sin||0;t.hor=(t.hor||0)+t.sinOrig;delete t.sin;if(t.garAnt==='sin')t.garAnt='hor';t.obs=(t.obs||'').replace(/sin clasificar/g,'horizontal (sin clasificar en la Torre)')}
   CLAVE_ED='mym.liquidacion.ediciones.'+D.corte;cargar();
   $('#sub').textContent='M&M Telecomunicaciones · corte al '+fec(D.corte);
