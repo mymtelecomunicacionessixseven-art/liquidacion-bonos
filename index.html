@@ -345,7 +345,9 @@ $('#fDoc').addEventListener('submit',async e=>{e.preventDefault();const msg=$('#
 /* ---------- Guardado local ---------- */
 function guardarLocal(){try{localStorage.setItem(CLAVE_ED,JSON.stringify({ED,TAR}))}catch(e){}}
 function guardar(){guardarLocal();programarSubida()}
-function cargar(){try{const g=JSON.parse(localStorage.getItem(CLAVE_ED)||'null');if(g){ED=g.ED||{};/* Tarifas guardadas con una versión anterior: se toman las vigentes */TAR=(g.TAR||{}).ver===TAR0.ver?{...structuredClone(TAR0),...g.TAR}:{...structuredClone(TAR0),reglas:(g.TAR||{}).reglas||TAR0.reglas};TAR.reglas={...TAR0.reglas,...(g.TAR||{}).reglas}}}catch(e){}}
+/* Si este corte aún no tiene ediciones en este equipo, se toman las del corte anterior más reciente (el servidor las trae igual si hay conexión) */
+function edicionesPrevias(){try{const p='mym.liquidacion.ediciones.',ks=Object.keys(localStorage).filter(k=>k.startsWith(p)&&k<CLAVE_ED).sort();return ks.length?localStorage.getItem(ks[ks.length-1]):null}catch(e){return null}}
+function cargar(){try{const g=JSON.parse(localStorage.getItem(CLAVE_ED)||edicionesPrevias()||'null');if(g){ED=g.ED||{};/* Tarifas guardadas con una versión anterior: se toman las vigentes */TAR=(g.TAR||{}).ver===TAR0.ver?{...structuredClone(TAR0),...g.TAR}:{...structuredClone(TAR0),reglas:(g.TAR||{}).reglas||TAR0.reglas};TAR.reglas={...TAR0.reglas,...(g.TAR||{}).reglas}}}catch(e){}}
 function pintarReglas(){$('#reglas').innerHTML=REGLAS.map(([k,t,s])=>`<label class="campo" style="grid-template-columns:auto 1fr auto"><input type="checkbox" data-regla="${k}" ${TAR.reglas[k]?'checked':''}><span>${esc(t)}</span><span class="chip ${TAR.reglas[k]?'ok':'mal'}">${TAR.reglas[k]?'Se aplica':'Desactivada'} · ${esc(s)}</span></label>`).join('')}
 
 /* ---------- Eventos ---------- */
