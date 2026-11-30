@@ -90,6 +90,11 @@ tr.abierta>td{background:var(--azul-t)}
 .mut{color:var(--suave);font-size:13px}
 .det{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:12px;padding:12px;background:var(--bg)}
 .det h3{margin:0 0 6px;font-size:14px;text-transform:uppercase;letter-spacing:.3px}
+.envio input[type=tel],.envio input[type=email]{width:190px;padding:4px 6px;border:1px solid var(--linea);border-radius:5px;background:var(--edit);font:inherit}
+.envio .botones{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+.btnLink.wa{background:#1a8d4c;border-color:#1a8d4c}
+.msj{white-space:pre-wrap;font-family:inherit;font-size:12.5px;line-height:1.45;background:var(--panel);border:1px solid var(--linea);border-radius:6px;padding:8px;margin:6px 0 0;max-height:260px;overflow:auto}
+@media print{.envio{display:none}}
 .campo{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center;padding:3px 0}
 .dos{display:grid;grid-template-columns:repeat(auto-fit,minmax(380px,1fr));gap:14px}
 .dos>*{min-width:0}
@@ -287,7 +292,44 @@ function detalle(t,r){
   ${chk('exInf','Exonerar de la penalidad por infancia')}${chk('cesado','Cesó antes de la fecha de pago')}</div>
   <div><h3>Descuentos</h3>${f('penCli','Penalidad del cliente',val(t,'penCli')||'')}${f('prest','Préstamos',val(t,'prest')||'')}${f('alq','Alquileres',val(t,'alq')||'')}${f('perd',r.perdDoc?`Pérdida (cuota de documento ${sol(r.perdDoc)})`:'Pérdida',r.perd||'')}${f('herr','Herramientas',val(t,'herr')||'')}
   <div class="campo"><b>Total descuentos</b><b>${sol(r.desc)}</b></div><div class="campo"><b>Neto a pagar</b><b>${sol(r.neto)}</b></div>${r.saldo?`<div class="campo"><span>Saldo para meses siguientes</span><b>${sol(r.saldo)}</b></div>`:''}</div>
-  <div><h3>Observaciones de la Torre</h3><p class="mut" style="margin:0">${esc(t.obs||'Sin observaciones.')}</p></div></div>`;
+  <div><h3>Observaciones de la Torre</h3><p class="mut" style="margin:0">${esc(t.obs||'Sin observaciones.')}</p></div>
+  ${envio(t,r)}</div>`;
+}
+
+/* ---------- Enviar el resumen al técnico (WhatsApp o correo): se abre con el texto listo; quien usa la página revisa y envía ---------- */
+const solT=n=>'S/ '+(+n||0).toLocaleString('es-PE',{minimumFractionDigits:2,maximumFractionDigits:2});
+const nombrePila=t=>{const p=String(t.nombre).split(',');const s=p.length>1?p[1].trim()+' '+p[0].trim():t.nombre;return s.toLowerCase().replace(/(^|\s)(\p{L})/gu,(m,a,b)=>a+b.toUpperCase())};
+const celWa=c=>{const d=String(c||'').replace(/\D/g,'');return d.length===9&&d[0]==='9'?'51'+d:d.length===11&&d.startsWith('51')?d:''};
+function resumenTexto(t,r,wa){
+  const b=s=>wa?'*'+s+'*':s,tar=TAR[t.modo],L=[];
+  L.push(b('M&M Telecomunicaciones · Resumen de pago'));
+  L.push('Hola '+nombrePila(t).split(' ')[0]+', este es el detalle de tu '+(t.modo==='planilla'?'bono (planilla)':'pago por producción')+' del '+fec(D.periodos[t.modo][0])+' al '+fec(D.corte)+'. Fecha de pago: '+fec(D.pago||D.corte)+'.');
+  L.push('',b('Servicios pagados'));
+  for(const [k,n] of CONC)if(r.c[k])L.push('• '+n+': '+r.c[k]+' × '+solT(tar[k])+' = '+solT(r.c[k]*(+tar[k]||0)));
+  if(!r.serv)L.push('• Sin servicios pagados en el período.');
+  if(t.modo==='planilla'){L.push(r.x2?'Bono regular: '+solT(r.bruto)+' × 2 (llegaste a '+TAR.meta+' actividades) = '+b(solT(r.pago)):r.pago<r.bruto?'Bono: '+solT(r.bruto)+', no se paga ('+r.estado.toLowerCase()+'): '+b(solT(r.pago)):'Bono: '+b(solT(r.pago)));
+    L.push('Actividades realizadas: '+r.act+(r.x2?'':' (meta '+TAR.meta+')')+' · Infancia: '+pct(r.inf));}
+  else{L.push('Pago por producción: '+b(solT(r.pago)));L.push('Actividades realizadas: '+r.act+' · Infancia: '+pct(r.inf));}
+  const des=[['Penalidad por infancia',r.penInf],['Penalidad del cliente',r.penCli],['Préstamos y adelantos',r.prest],['Alquiler de unidad',r.alq],['Pérdida de herramientas o equipos',r.perd],['Herramientas',r.herr]].filter(x=>x[1]>0);
+  L.push('',b('Descuentos'));
+  if(des.length){for(const [n,v] of des)L.push('• '+n+': '+solT(v));L.push('Total descuentos: '+solT(r.desc));}else L.push('• Sin descuentos.');
+  L.push('',b('Neto a pagar: '+solT(r.neto)));
+  if(r.saldo)L.push('Saldo pendiente para los siguientes pagos: '+solT(r.saldo));
+  L.push('','Si tienes alguna consulta, comunícate con la oficina.');
+  return L.join('\n');
+}
+function envio(t,r){
+  const cel=String(val(t,'cel')||''),mail=String(val(t,'email')||''),n=celWa(cel);
+  const txtWa=resumenTexto(t,r,true),txtMail=resumenTexto(t,r,false);
+  const asunto='Resumen de pago '+fec(D.periodos[t.modo][0])+' al '+fec(D.corte)+' · M&M Telecomunicaciones';
+  const wa=n?'https://wa.me/'+n+'?text='+encodeURIComponent(txtWa):'';
+  const em=mail?'mailto:'+encodeURIComponent(mail).replace('%40','@')+'?subject='+encodeURIComponent(asunto)+'&body='+encodeURIComponent(txtMail):'';
+  return `<div class="envio"><h3>Enviar resumen al técnico</h3>
+  <div class="campo"><label for="cel_${esc(t.id)}">Celular</label><input type="tel" id="cel_${esc(t.id)}" data-id="${esc(t.id)}" data-c="cel" value="${esc(cel)}" placeholder="9 dígitos"></div>
+  <div class="campo"><label for="mail_${esc(t.id)}">Correo</label><input type="email" id="mail_${esc(t.id)}" data-id="${esc(t.id)}" data-c="email" value="${esc(mail)}" placeholder="correo@ejemplo.com"></div>
+  <div class="botones">${wa?`<a class="btnLink wa" href="${esc(wa)}" target="_blank" rel="noopener">WhatsApp</a>`:'<span class="mut">Falta un celular válido</span>'}${em?`<a class="btnLink" href="${esc(em)}">Correo</a>`:'<span class="mut">Falta el correo</span>'}<button type="button" data-copiar="${esc(t.id)}">Copiar texto</button></div>
+  <details><summary class="mut">Ver el mensaje</summary><pre class="msj">${esc(txtMail)}</pre></details>
+  <p class="mut" style="margin:6px 0 0">Se abre WhatsApp o tu correo con el mensaje listo; revísalo y pulsa enviar.</p></div>`;
 }
 const COL=['var(--c1)','var(--c2)','var(--c3)'];
 const OCULTAS={};
@@ -352,10 +394,13 @@ function pintarReglas(){$('#reglas').innerHTML=REGLAS.map(([k,t,s])=>`<label cla
 
 /* ---------- Eventos ---------- */
 document.addEventListener('change',e=>{const el=e.target,d=el.dataset;
+  if(d.id&&d.c){const o=ED[d.id]||={},t=D.tecnicos.find(x=>x.id===d.id)||{},v=el.value.trim();if(v===''||v===String(t[d.c]||''))delete o[d.c];else o[d.c]=v;if(!Object.keys(o).length)delete ED[d.id];guardar();pintar();return}
   if(d.id&&d.k){const o=ED[d.id]||={};if(el.type==='checkbox')o[d.k]=el.checked;else if(el.value==='')delete o[d.k];else o[d.k]=d.q?r2(+el.value-(+d.q)):+el.value;guardar();pintar();return}
   if(d.regla){TAR.reglas[d.regla]=el.checked;guardar();pintarReglas();pintar();toast((el.checked?'Se aplica: ':'Desactivada: ')+REGLAS.find(r=>r[0]===d.regla)[1]);return}
   if(d.t){const v=+el.value||0;if(d.t.includes('.')){const [a,b]=d.t.split('.');TAR[a][b]=v}else TAR[d.t]=d.t==='infMax'?v/100:v;guardar();pintar();return}});
-document.addEventListener('click',e=>{
+document.addEventListener('click',async e=>{
+  const cp=e.target.closest('[data-copiar]');if(cp){const t=D.tecnicos.find(x=>x.id===cp.dataset.copiar);if(!t)return;
+    try{await navigator.clipboard.writeText(resumenTexto(t,calc(t),true));toast('Mensaje copiado: pégalo en WhatsApp o en el correo')}catch(err){toast('No se pudo copiar; abre "Ver el mensaje" y cópialo de ahí')}return}
   const g=e.target.closest('[data-serie]');if(g){OCULTAS[g.dataset.serie]=!OCULTAS[g.dataset.serie];pintar();return}
   if(e.target.closest('input,label,.det'))return;
   const f=e.target.closest('tr.fila');if(f){ABIERTA=ABIERTA===f.dataset.f?null:f.dataset.f;pintar();return}
