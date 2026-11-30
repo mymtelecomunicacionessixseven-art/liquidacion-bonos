@@ -93,6 +93,12 @@ tr.abierta>td{background:var(--azul-t)}
 .envio input[type=tel],.envio input[type=email]{width:190px;padding:4px 6px;border:1px solid var(--linea);border-radius:5px;background:var(--edit);font:inherit}
 .envio .botones{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
 .btnLink.wa{background:#1a8d4c;border-color:#1a8d4c}
+.cfecha select,.cfecha input{max-width:190px;padding:4px 6px;border:1px solid var(--linea);border-radius:5px;background:var(--edit);font:inherit}
+.cfecha .botones{margin:6px 0}
+.reps{margin:6px 0 0;padding-left:18px}.reps li{margin-bottom:6px}
+button.mini{padding:2px 8px;font-size:12px}button.mini.sure{background:var(--mal);color:#fff;border-color:var(--mal)}
+.docOk.rep{color:var(--ave)}
+@media print{.cfecha form,.cfecha .campo,.cfecha .botones,button.mini{display:none}}
 .msj{white-space:pre-wrap;font-family:inherit;font-size:12.5px;line-height:1.45;background:var(--panel);border:1px solid var(--linea);border-radius:6px;padding:8px;margin:6px 0 0;max-height:260px;overflow:auto}
 @media print{.envio{display:none}}
 .campo{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center;padding:3px 0}
@@ -222,7 +228,7 @@ function calc(t){
   const cesado=R.cese&&!!val(t,'cesado'),faltas=+val(t,'faltas')||0,memo=!!val(t,'memo'),x2v=!!val(t,'x2');
   const infAplica=!e.exInf&&inf>TAR.infMax;
   const garAnt=0; /* §6.7 sin efecto desde el 28/11/2026: ya no se descuenta la garantía de una instalación pagada antes */
-  const penCli=R.penCli?+val(t,'penCli')||0:0,Q=quinTec(t),prest=r2((+val(t,'prest')||0)+Q.prest),alq=r2((+val(t,'alq')||0)+Q.alq),perdDoc=cuotasDoc(t).monto,perd=e.perd!==undefined?+e.perd||0:perdDoc,perdMan=perd,herr=r2((+val(t,'herr')||0)+Q.herr);
+  const penCli=R.penCli?+val(t,'penCli')||0:0,Q=quinTec(t),prest=Math.max(0,r2((+val(t,'prest')||0)+Q.prest)),alq=Math.max(0,r2((+val(t,'alq')||0)+Q.alq)),perdDoc=cuotasDoc(t).monto,perd=Math.max(0,r2((e.perd!==undefined?+e.perd||0:perdDoc)+Q.rep.perd)),perdMan=perd,herr=Math.max(0,r2((+val(t,'herr')||0)+Q.herr));
   let pago=0,estado='',clase='ok',penInf=0,x2=false;
   if(t.modo==='planilla'){
     const bloq=cesado?'Cesado':R.infPlan&&infAplica?'Infancia mayor al máximo':R.faltas&&faltas>=TAR.faltasMax?'Inasistencias':R.memo&&memo?'Memorándum':'';
@@ -253,7 +259,7 @@ function pintar(){
   av.push('Registra a mano lo que la Torre no trae: códigos observados, inasistencias, memorándums y penalidades del cliente.');
   $('#avisos').innerHTML='<ul>'+av.map(a=>'<li>'+a+'</li>').join('')+'</ul>';
   $('#tabla').innerHTML=vis.map(({t,r})=>{const ab=ABIERTA===t.id;
-    return `<tr class="fila${ab?' abierta':''}" data-f="${esc(t.id)}"><td><b>${esc(corto(t.nombre))}</b></td><td style="white-space:nowrap"><label class="mut" title="No aplicarle a este técnico la penalidad por averías de infancia"><input type="checkbox" data-id="${esc(t.id)}" data-k="exInf" ${val(t,'exInf')?'checked':''}> Inf.</label></td><td><span class="chip ${t.modo==='planilla'?'neu':'ave'}" title="${MODO[t.modo]}">${t.modo==='planilla'?'Planilla':'Prod.'}</span></td><td class="n">${r.act}</td><td class="n"><b>${r.serv}</b>${r.act>r.serv?`<div class="mut">${r.act-r.serv} no se pagan</div>`:''}</td><td class="n">${pct(r.inf)}</td><td class="n">${sol(r.pago)}</td><td class="n">${num(t.id,'prest',r2((+val(t,'prest')||0)+r.Q.prest)||'',0,r.Q.prest)}${r.Q.prest?`<div class="docOk" title="Agregado en Descuentos de la quincena (corte del ${fec(D.pago||D.corte)}); ya está sumado en la casilla">incluye quincena ${sol(r.Q.prest)}</div>`:''}</td><td class="n">${num(t.id,'alq',r2((+val(t,'alq')||0)+r.Q.alq)||'',0,r.Q.alq)}${r.Q.alq?`<div class="docOk" title="Agregado en Descuentos de la quincena (corte del ${fec(D.pago||D.corte)}); ya está sumado en la casilla">incluye quincena ${sol(r.Q.alq)}</div>`:''}</td><td class="n">${num(t.id,'perd',r.perd||'')}${r.perdDoc?`<div class="docOk" title="Cuota de documento de pérdida que vence en el período">doc. ${sol(r.perdDoc)}</div>`:''}</td><td class="n">${num(t.id,'herr',r2((+val(t,'herr')||0)+r.Q.herr)||'',0,r.Q.herr)}${r.Q.herr?`<div class="docOk" title="Agregado en Descuentos de la quincena (corte del ${fec(D.pago||D.corte)}); ya está sumado en la casilla">incluye quincena ${sol(r.Q.herr)}</div>`:''}</td><td class="n">${sol(r.otros)}</td><td class="n"><b>${sol(r.neto)}</b>${r.saldo?`<div class="mut">Saldo ${sol(r.saldo)}</div>`:''}</td><td><span class="chip est ${r.clase}">${esc(r.estado)}</span></td></tr>`+(ab?`<tr><td colspan="14" style="padding:0">${detalle(t,r)}</td></tr>`:'')}).join('')||'<tr><td colspan="14">Ningún técnico con ese filtro.</td></tr>';
+    return `<tr class="fila${ab?' abierta':''}" data-f="${esc(t.id)}"><td><b>${esc(corto(t.nombre))}</b></td><td style="white-space:nowrap"><label class="mut" title="No aplicarle a este técnico la penalidad por averías de infancia"><input type="checkbox" data-id="${esc(t.id)}" data-k="exInf" ${val(t,'exInf')?'checked':''}> Inf.</label></td><td><span class="chip ${t.modo==='planilla'?'neu':'ave'}" title="${MODO[t.modo]}">${t.modo==='planilla'?'Planilla':'Prod.'}</span></td><td class="n">${r.act}</td><td class="n"><b>${r.serv}</b>${r.act>r.serv?`<div class="mut">${r.act-r.serv} no se pagan</div>`:''}</td><td class="n">${pct(r.inf)}</td><td class="n">${sol(r.pago)}</td><td class="n">${num(t.id,'prest',r2((+val(t,'prest')||0)+r.Q.prest)||'',0,r.Q.prest)}${etqQ(r,'prest')}</td><td class="n">${num(t.id,'alq',r2((+val(t,'alq')||0)+r.Q.alq)||'',0,r.Q.alq)}${etqQ(r,'alq')}</td><td class="n">${num(t.id,'perd',r.perd||'',0,r.Q.rep.perd||'')}${etqQ(r,'perd')}${r.perdDoc?`<div class="docOk" title="Cuota de documento de pérdida que vence en el período">doc. ${sol(r.perdDoc)}</div>`:''}</td><td class="n">${num(t.id,'herr',r2((+val(t,'herr')||0)+r.Q.herr)||'',0,r.Q.herr)}${etqQ(r,'herr')}</td><td class="n">${sol(r.otros)}</td><td class="n"><b>${sol(r.neto)}</b>${r.saldo?`<div class="mut">Saldo ${sol(r.saldo)}</div>`:''}</td><td><span class="chip est ${r.clase}">${esc(r.estado)}</span></td></tr>`+(ab?`<tr><td colspan="14" style="padding:0">${detalle(t,r)}</td></tr>`:'')}).join('')||'<tr><td colspan="14">Ningún técnico con ese filtro.</td></tr>';
   const S=k=>vis.reduce((s,x)=>s+x.r[k],0);
   $('#pie').innerHTML=`<tr><td colspan="3"><b>Total (${vis.length})</b></td><td class="n"><b>${S('act')}</b></td><td class="n"><b>${S('serv')}</b></td><td></td><td class="n"><b>${sol(S('pago'))}</b></td><td class="n">${sol(S('prest'))}</td><td class="n">${sol(S('alq'))}</td><td class="n">${sol(S('perd'))}</td><td class="n">${sol(S('herr'))}</td><td class="n">${sol(S('otros'))}</td><td class="n"><b>${sol(S('neto'))}</b></td><td></td></tr>`;
   $('#detServ').innerHTML=detalleServicios(vis);ajustarBarra();pintarDocs();
@@ -291,9 +297,29 @@ function detalle(t,r){
   ${r.nSinActa?`<div class="campo"><span>Órdenes sin foto de acta en la Torre (ya incluidas en el pago)</span><span class="chip neu">${r.nSinActa}</span></div>`:''}
   ${chk('exInf','Exonerar de la penalidad por infancia')}${chk('cesado','Cesó antes de la fecha de pago')}</div>
   <div><h3>Descuentos</h3>${f('penCli','Penalidad del cliente',val(t,'penCli')||'')}${f('prest','Préstamos',val(t,'prest')||'')}${f('alq','Alquileres',val(t,'alq')||'')}${f('perd',r.perdDoc?`Pérdida (cuota de documento ${sol(r.perdDoc)})`:'Pérdida',r.perd||'')}${f('herr','Herramientas',val(t,'herr')||'')}
-  <div class="campo"><b>Total descuentos</b><b>${sol(r.desc)}</b></div><div class="campo"><b>Neto a pagar</b><b>${sol(r.neto)}</b></div>${r.saldo?`<div class="campo"><span>Saldo para meses siguientes</span><b>${sol(r.saldo)}</b></div>`:''}</div>
+  <div class="campo"><b>Total descuentos</b><b>${sol(r.desc)}</b></div><div class="campo"><b>Neto a pagar</b><b>${sol(r.neto)}</b></div>${r.saldo?`<div class="campo"><span>Saldo para meses siguientes</span><b>${sol(r.saldo)}</b></div>`:''}
+  ${cambioFecha(t,r)}</div>
   <div><h3>Observaciones de la Torre</h3><p class="mut" style="margin:0">${esc(t.obs||'Sin observaciones.')}</p></div>
   ${envio(t,r)}</div>`;
+}
+
+/* ---------- Cambiar la fecha de pago de un descuento (préstamo, alquiler, pérdida o herramientas) ---------- */
+function etqQ(r,k){const rep=r.Q.rep[k]||0,nue=k==='perd'?0:r2((r.Q[k]||0)-rep),c=`corte del ${fec(D.pago||D.corte)}`;let s='';
+  if(nue)s+=`<div class="docOk" title="Agregado en Descuentos de la quincena (${c}); ya está sumado en la casilla">incluye quincena ${sol(nue)}</div>`;
+  if(rep)s+=`<div class="docOk rep" title="Cambio de fecha de pago; ya está sumado en la casilla">${rep<0?'pasa a otra fecha':'viene de otra fecha'} ${rep<0?'−':'+'}${sol(Math.abs(rep))}</div>`;
+  return s}
+function cambioFecha(t,r){
+  const pago=D.pago||D.corte,id=esc(t.id),reps=repTec(t).sort((a,b)=>(a.de+a.a).localeCompare(b.de+b.a));
+  const ops=[['prest',r.prest],['alq',r.alq],['perd',r.perd],['herr',r.herr]].filter(x=>x[1]>0);
+  const lista=reps.length?`<ul class="reps">${reps.map(x=>`<li><b>${sol(x.monto)}</b> de ${esc(CONC_REP[x.concepto].toLowerCase())}: ${fec(x.de)} → ${fec(x.a)}${x.de===pago?' <span class="chip ave">sale de este pago</span>':x.a===pago?' <span class="chip neu">entra en este pago</span>':''}${x.motivo?`<br><span class="mut">${esc(x.motivo)}</span>`:''} <button type="button" class="mini" data-deshacer="${esc(x.id)}">Deshacer</button></li>`).join('')}</ul>`:'';
+  const form=!SYNCQ?'<p class="mut" style="margin:4px 0">Para cambiar fechas hace falta la conexión con los datos compartidos de MYM (descuentos de la quincena).</p>'
+    :!ops.length?'<p class="mut" style="margin:4px 0">No tiene descuentos en este pago.</p>'
+    :`<div class="campo"><label for="rc_c_${id}">Descuento</label><select id="rc_c_${id}">${ops.map(([k,v])=>`<option value="${k}" data-max="${v}">${CONC_REP[k]} (${sol(v)})</option>`).join('')}</select></div>
+    <div class="campo"><label for="rc_m_${id}">Monto a mover (S/)</label><input type="number" min="0.01" step="0.01" id="rc_m_${id}" value="${ops[0][1]}"></div>
+    <div class="campo"><label for="rc_f_${id}">Nueva fecha de pago</label><select id="rc_f_${id}">${fechasPago(pago,8).map(f=>`<option value="${f}">${fec(f)}</option>`).join('')}</select></div>
+    <div class="campo"><label for="rc_t_${id}">Motivo</label><input type="text" maxlength="120" id="rc_t_${id}" placeholder="Ej.: acuerdo con el técnico"></div>
+    <div class="botones"><button type="button" data-mover="${id}">Mover a la nueva fecha</button></div>`;
+  return `<div class="cfecha"><h3 style="margin-top:12px">Cambiar fecha de pago</h3>${form}${lista}</div>`;
 }
 
 /* ---------- Enviar el resumen al técnico (WhatsApp o correo): se abre con el texto listo; quien usa la página revisa y envía ---------- */
@@ -313,6 +339,8 @@ function resumenTexto(t,r,wa){
   const des=[['Penalidad por infancia',r.penInf],['Penalidad del cliente',r.penCli],['Préstamos y adelantos',r.prest],['Alquiler de unidad',r.alq],['Pérdida de herramientas o equipos',r.perd],['Herramientas',r.herr]].filter(x=>x[1]>0);
   L.push('',b('Descuentos'));
   if(des.length){for(const [n,v] of des)L.push('• '+n+': '+solT(v));L.push('Total descuentos: '+solT(r.desc));}else L.push('• Sin descuentos.');
+  const sale=repTec(t).filter(x=>x.de===(D.pago||D.corte));
+  if(sale.length){L.push('Pasan a otra fecha de pago:');for(const x of sale)L.push('• '+solT(x.monto)+' de '+CONC_REP[x.concepto].toLowerCase()+' se descontará el '+fec(x.a));}
   L.push('',b('Neto a pagar: '+solT(r.neto)));
   if(r.saldo)L.push('Saldo pendiente para los siguientes pagos: '+solT(r.saldo));
   L.push('','Si tienes alguna consulta, comunícate con la oficina.');
@@ -399,6 +427,17 @@ document.addEventListener('change',e=>{const el=e.target,d=el.dataset;
   if(d.regla){TAR.reglas[d.regla]=el.checked;guardar();pintarReglas();pintar();toast((el.checked?'Se aplica: ':'Desactivada: ')+REGLAS.find(r=>r[0]===d.regla)[1]);return}
   if(d.t){const v=+el.value||0;if(d.t.includes('.')){const [a,b]=d.t.split('.');TAR[a][b]=v}else TAR[d.t]=d.t==='infMax'?v/100:v;guardar();pintar();return}});
 document.addEventListener('click',async e=>{
+  const mv=e.target.closest('[data-mover]');if(mv){const t=D.tecnicos.find(x=>x.id===mv.dataset.mover);if(!t)return;
+    const sel=document.getElementById('rc_c_'+t.id),op=sel.selectedOptions[0],max=+op.dataset.max,monto=r2(+document.getElementById('rc_m_'+t.id).value);
+    const a=document.getElementById('rc_f_'+t.id).value,motivo=document.getElementById('rc_t_'+t.id).value.trim();
+    if(!(monto>0))return toast('Escribe el monto a mover');if(monto>max+0.001)return toast('No puedes mover más de '+sol(max));
+    mv.disabled=true;
+    try{await guardarRep(l=>[...l,{id:'r'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),tecnico:t.nombre,concepto:sel.value,monto,de:D.pago||D.corte,a,motivo,creado:new Date().toISOString()}]);
+      toast(sol(monto)+' de '+CONC_REP[sel.value].toLowerCase()+' pasa al '+fec(a))}
+    catch(err){toast('No se pudo guardar el cambio de fecha: '+(err.message||err));mv.disabled=false}return}
+  const dh=e.target.closest('[data-deshacer]');if(dh){
+    if(!dh.classList.contains('sure')){dh.classList.add('sure');dh.textContent='¿Deshacer? Sí';return}
+    dh.disabled=true;try{await guardarRep(l=>l.filter(x=>x.id!==dh.dataset.deshacer));toast('Cambio de fecha deshecho')}catch(err){toast('No se pudo deshacer');dh.disabled=false}return}
   const cp=e.target.closest('[data-copiar]');if(cp){const t=D.tecnicos.find(x=>x.id===cp.dataset.copiar);if(!t)return;
     try{await navigator.clipboard.writeText(resumenTexto(t,calc(t),true));toast('Mensaje copiado: pégalo en WhatsApp o en el correo')}catch(err){toast('No se pudo copiar; abre "Ver el mensaje" y cópialo de ahí')}return}
   const g=e.target.closest('[data-serie]');if(g){OCULTAS[g.dataset.serie]=!OCULTAS[g.dataset.serie];pintar();return}
@@ -506,24 +545,42 @@ const r2=v=>Math.round(v*100)/100;
 const normN=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().replace(/[^A-Z ]/g,' ').split(/\s+/).filter(Boolean).sort().join(' ');
 const cuotasQ=n=>{const k=n.fechas.length,c=r2(n.monto/k);return n.fechas.map((f,i)=>({f,imp:i===k-1?r2(n.monto-c*(k-1)):c}))};
 const CAMPO_Q={'Adelanto':'prest','Préstamo':'prest','Otro':'prest','Herramientas o materiales':'herr','Alquiler de unidad':'alq'};
-let QUIN=[],SYNCQ=null,QUIN_ESTADO='';
-function quinTec(t){const o={prest:0,alq:0,herr:0};const nt=normN(t.nombre),corte=(D&&(D.pago||D.corte))||'';
+let QUIN=[],SYNCQ=null,QUIN_ESTADO='',QREP=[];
+/* Cambios de fecha de pago (reprogramaciones): se guardan en el espacio "quincena" del servidor de MYM, junto a los descuentos agregados,
+   para que esta liquidación y la página de descuentos de quincena los vean igual. {id,tecnico,concepto,monto,de,a,motivo,creado} */
+const CONC_REP={prest:'Préstamos',alq:'Alquileres',perd:'Pérdida',herr:'Herramientas'};
+const fISO=/^\d{4}-\d{2}-\d{2}$/;
+function limpiarRep(lista){return (Array.isArray(lista)?lista:[]).filter(x=>x&&typeof x.id==='string'&&typeof x.tecnico==='string'&&CONC_REP[x.concepto]&&+x.monto>0&&+x.monto<1e6&&fISO.test(x.de||'')&&fISO.test(x.a||'')&&x.de!==x.a)
+  .map(x=>({id:x.id,tecnico:x.tecnico,concepto:x.concepto,monto:r2(+x.monto),de:x.de,a:x.a,motivo:String(x.motivo||'').slice(0,120),creado:String(x.creado||'')}))}
+const repTec=t=>{const nt=normN(t.nombre);return QREP.filter(x=>normN(x.tecnico)===nt)};
+function quinTec(t){const o={prest:0,alq:0,herr:0,rep:{prest:0,alq:0,perd:0,herr:0}};const nt=normN(t.nombre),corte=(D&&(D.pago||D.corte))||'';
   for(const n of QUIN){if(!n||YA_INCLUIDOS.has(n.id)||normN(n.tecnico)!==nt||!Array.isArray(n.fechas))continue;
     for(const c of cuotasQ(n))if(c.f===corte){const k=CAMPO_Q[n.tipo]||'prest';o[k]=r2(o[k]+c.imp)}}
+  /* Lo que se movió a otra fecha sale de este pago; lo que se movió hacia esta fecha entra */
+  for(const x of repTec(t)){const s=x.de===corte?-1:x.a===corte?1:0;if(s)o.rep[x.concepto]=r2(o.rep[x.concepto]+s*x.monto)}
+  for(const k of ['prest','alq','herr'])o[k]=r2(o[k]+o.rep[k]);
   return o}
 function leerQuinLocal(){try{const a=JSON.parse(localStorage.getItem(LS_QUIN)||'[]');return Array.isArray(a)?a:[]}catch(e){return []}}
-function ponerQuin(lista,origen){const s=JSON.stringify(lista||[]);if(s===JSON.stringify(QUIN)&&origen===QUIN_ESTADO)return;QUIN=lista||[];QUIN_ESTADO=origen;pintar()}
+function ponerQuin(lista,origen,rep){const s=JSON.stringify(lista||[]),rp=limpiarRep(rep);if(s===JSON.stringify(QUIN)&&origen===QUIN_ESTADO&&JSON.stringify(rp)===JSON.stringify(QREP))return;QUIN=lista||[];QUIN_ESTADO=origen;QREP=rp;pintar()}
+/* Fechas de pago posibles: 15 y fin de mes (30, o el último día si el mes es más corto) */
+function fechasPago(desde,n){const out=[];let [y,m]=desde.split('-').map(Number);m--;
+  while(out.length<n){const ult=new Date(Date.UTC(y,m+1,0)).getUTCDate(),mm=String(m+1).padStart(2,'0');
+    for(const d of [15,Math.min(30,ult)]){const f=y+'-'+mm+'-'+String(d).padStart(2,'0');if(f>desde&&out.length<n)out.push(f)}
+    m++;if(m>11){m=0;y++}}
+  return out}
+async function guardarRep(fn){if(!SYNCQ)throw new Error('sin servidor');await SYNCQ.mutar(d=>{const s=d||{};return {...s,reprog:fn(limpiarRep(s.reprog))}});
+  const r=await SYNCQ.leer();if(r.datos)ponerQuin(Array.isArray(r.datos.nuevos)?r.datos.nuevos:QUIN,'servidor',r.datos.reprog)}
 async function conectarQuin(claveLiq){
   const cands=[claveLiq];const agregar=k=>{if(k&&!cands.includes(k))cands.push(k)};if(SNAP)agregar(SNAP.claveQ);try{agregar(localStorage.getItem('mym.descuentos.clave'))}catch(e){}
   for(const k of cands){const c=clienteSync('quincena',k);
-    try{const r=await c.leer();if(!r.datos&&k===claveLiq&&cands.length>1)continue;SYNCQ=c;guardarClaveQ(k,claveLiq);if(r.datos&&Array.isArray(r.datos.nuevos))return ponerQuin(r.datos.nuevos,'servidor');return}
+    try{const r=await c.leer();if(!r.datos&&k===claveLiq&&cands.length>1)continue;SYNCQ=c;guardarClaveQ(k,claveLiq);if(r.datos)return ponerQuin(Array.isArray(r.datos.nuevos)?r.datos.nuevos:[],'servidor',r.datos.reprog);pintar();return}
     catch(e){if(e.code!=='llave')return}}}
 /* La clave de descuentos se guarda cifrada (con la clave de la liquidación) en los datos compartidos: así cualquier computadora suma los descuentos */
 async function guardarClaveQ(k,claveLiq){if(!SYNC||k===claveLiq||(SNAP&&SNAP.claveQ===k))return;try{const r=await SYNC.mutar(s=>({...(s||{}),claveQ:k}));REV=r.rev;SNAP=copia(r.datos)}catch(e){}}
 async function iniciarQuin(claveLiq){ponerQuin(leerQuinLocal(),'local');await conectarQuin(claveLiq);
   addEventListener('storage',e=>{if(e.key===LS_QUIN&&!SYNCQ)ponerQuin(leerQuinLocal(),'local');if(e.key==='mym.descuentos.clave'&&!SYNCQ)conectarQuin(claveLiq)});
   setInterval(async()=>{if(!SYNCQ){await conectarQuin(claveLiq);if(!SYNCQ)ponerQuin(leerQuinLocal(),'local');return}
-    try{const r=await SYNCQ.leer();if(r.datos&&Array.isArray(r.datos.nuevos))ponerQuin(r.datos.nuevos,'servidor')}catch(e){if(e.code==='llave')SYNCQ=null}},20000)}
+    try{const r=await SYNCQ.leer();if(r.datos)ponerQuin(Array.isArray(r.datos.nuevos)?r.datos.nuevos:[],'servidor',r.datos.reprog)}catch(e){if(e.code==='llave')SYNCQ=null}},20000)}
 
 /* ---------- Datos cifrados (datos.enc: AES-GCM, clave derivada con PBKDF2-SHA256) ---------- */
 const RECORDADA='mym.liquidacion.clave';
