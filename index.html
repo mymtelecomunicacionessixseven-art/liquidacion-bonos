@@ -85,6 +85,7 @@ td{padding:6px 9px;border-top:1px solid var(--linea);vertical-align:middle}
 tr.fila{cursor:pointer}
 tr.fila:hover td{background:var(--azul-t)}
 tr.abierta>td{background:var(--azul-t)}
+.chip.area{background:#ece6f7;color:#4b2a86}
 .chip{display:inline-block;padding:1px 8px;border-radius:12px;font-size:12.5px;font-weight:600;white-space:nowrap}
 .ok{background:var(--ok-t);color:var(--ok)}.mal{background:var(--mal-t);color:var(--mal)}.ave{background:var(--ave-t);color:var(--ave)}.neu{background:var(--azul-t);color:var(--azul)}
 .mut{color:var(--suave);font-size:13px}
@@ -203,7 +204,8 @@ const sol=n=>'S/ '+(+n||0).toLocaleString('es-PE',{minimumFractionDigits:2,maxim
 const pct=n=>(100*n).toLocaleString('es-PE',{minimumFractionDigits:1,maximumFractionDigits:1})+'%';
 const fec=f=>f.slice(8)+'/'+f.slice(5,7)+'/'+f.slice(0,4);
 const titulo=s=>String(s).toLowerCase().replace(/(^|[\s,])(\p{L})/gu,(m,a,b)=>a+b.toUpperCase());
-const corto=t=>{const p=t.split(',');if(p.length<2)return titulo(t);const ap=p[0].trim().split(' '),no=p[1].trim().split(' ')[0];const a=ap[0].length<=3&&ap[1]?ap[0]+' '+ap[1]:ap[0];return titulo(no+' '+a)};
+/* Desde el 30/11 los nombres vienen del ERP ("Nombres Apellidos"); el nombre corto ya viene calculado en los datos (campo corto) */
+const corto=t=>{const x=D&&D.tecnicos&&D.tecnicos.find(y=>y.nombre===t);if(x&&x.corto)return x.corto;const p=t.split(',');if(p.length<2)return titulo(t);const ap=p[0].trim().split(' '),no=p[1].trim().split(' ')[0];const a=ap[0].length<=3&&ap[1]?ap[0]+' '+ap[1]:ap[0];return titulo(no+' '+a)};
 function toast(t){const e=$('#toast');e.textContent=t;e.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>e.hidden=true,2600)}
 
 const CONC=[['hor','Horizontal'],['ver','Vertical'],['b2b','B2B o referido'],['ave','Avería sin cableado'],['rec','Avería con cableado'],['rut','Rutinas'],['te','Traslado externo'],['ti','Traslado interno'],['ce','Cambio de equipo']];
@@ -259,7 +261,7 @@ function pintar(){
   av.push('Registra a mano lo que la Torre no trae: códigos observados, inasistencias, memorándums y penalidades del cliente.');
   $('#avisos').innerHTML='<ul>'+av.map(a=>'<li>'+a+'</li>').join('')+'</ul>';
   $('#tabla').innerHTML=vis.map(({t,r})=>{const ab=ABIERTA===t.id;
-    return `<tr class="fila${ab?' abierta':''}" data-f="${esc(t.id)}"><td><b>${esc(corto(t.nombre))}</b></td><td style="white-space:nowrap"><label class="mut" title="No aplicarle a este técnico la penalidad por averías de infancia"><input type="checkbox" data-id="${esc(t.id)}" data-k="exInf" ${val(t,'exInf')?'checked':''}> Inf.</label></td><td><span class="chip ${t.modo==='planilla'?'neu':'ave'}" title="${MODO[t.modo]}">${t.modo==='planilla'?'Planilla':'Prod.'}</span></td><td class="n">${r.act}</td><td class="n"><b>${r.serv}</b>${r.act>r.serv?`<div class="mut">${r.act-r.serv} no se pagan</div>`:''}</td><td class="n">${pct(r.inf)}</td><td class="n">${sol(r.pago)}</td><td class="n">${num(t.id,'prest',r2((+val(t,'prest')||0)+r.Q.prest)||'',0,r.Q.prest)}${etqQ(r,'prest')}</td><td class="n">${num(t.id,'alq',r2((+val(t,'alq')||0)+r.Q.alq)||'',0,r.Q.alq)}${etqQ(r,'alq')}</td><td class="n">${num(t.id,'perd',r.perd||'',0,r.Q.rep.perd||'')}${etqQ(r,'perd')}${r.perdDoc?`<div class="docOk" title="Cuota de documento de pérdida que vence en el período">doc. ${sol(r.perdDoc)}</div>`:''}</td><td class="n">${num(t.id,'herr',r2((+val(t,'herr')||0)+r.Q.herr)||'',0,r.Q.herr)}${etqQ(r,'herr')}</td><td class="n">${sol(r.otros)}</td><td class="n"><b>${sol(r.neto)}</b>${r.saldo?`<div class="mut">Saldo ${sol(r.saldo)}</div>`:''}</td><td><span class="chip est ${r.clase}">${esc(r.estado)}</span></td></tr>`+(ab?`<tr><td colspan="14" style="padding:0">${detalle(t,r)}</td></tr>`:'')}).join('')||'<tr><td colspan="14">Ningún técnico con ese filtro.</td></tr>';
+    return `<tr class="fila${ab?' abierta':''}" data-f="${esc(t.id)}"><td><b>${esc(corto(t.nombre))}</b></td><td style="white-space:nowrap"><label class="mut" title="No aplicarle a este técnico la penalidad por averías de infancia"><input type="checkbox" data-id="${esc(t.id)}" data-k="exInf" ${val(t,'exInf')?'checked':''}> Inf.</label></td><td>${t.area&&t.area!=='Técnico'?`<span class="chip area" title="${esc(t.cargo||t.area)}">${esc(t.area)}</span>`:`<span class="chip ${t.modo==='planilla'?'neu':'ave'}" title="${MODO[t.modo]}">${t.modo==='planilla'?'Planilla':'Prod.'}</span>`}</td><td class="n">${r.act}</td><td class="n"><b>${r.serv}</b>${r.act>r.serv?`<div class="mut">${r.act-r.serv} no se pagan</div>`:''}</td><td class="n">${pct(r.inf)}</td><td class="n">${sol(r.pago)}</td><td class="n">${num(t.id,'prest',r2((+val(t,'prest')||0)+r.Q.prest)||'',0,r.Q.prest)}${etqQ(r,'prest')}</td><td class="n">${num(t.id,'alq',r2((+val(t,'alq')||0)+r.Q.alq)||'',0,r.Q.alq)}${etqQ(r,'alq')}</td><td class="n">${num(t.id,'perd',r.perd||'',0,r.Q.rep.perd||'')}${etqQ(r,'perd')}${r.perdDoc?`<div class="docOk" title="Cuota de documento de pérdida que vence en el período">doc. ${sol(r.perdDoc)}</div>`:''}</td><td class="n">${num(t.id,'herr',r2((+val(t,'herr')||0)+r.Q.herr)||'',0,r.Q.herr)}${etqQ(r,'herr')}</td><td class="n">${sol(r.otros)}</td><td class="n"><b>${sol(r.neto)}</b>${r.saldo?`<div class="mut">Saldo ${sol(r.saldo)}</div>`:''}</td><td><span class="chip est ${r.clase}">${esc(r.estado)}</span></td></tr>`+(ab?`<tr><td colspan="14" style="padding:0">${detalle(t,r)}</td></tr>`:'')}).join('')||'<tr><td colspan="14">Ningún técnico con ese filtro.</td></tr>';
   const S=k=>vis.reduce((s,x)=>s+x.r[k],0);
   $('#pie').innerHTML=`<tr><td colspan="3"><b>Total (${vis.length})</b></td><td class="n"><b>${S('act')}</b></td><td class="n"><b>${S('serv')}</b></td><td></td><td class="n"><b>${sol(S('pago'))}</b></td><td class="n">${sol(S('prest'))}</td><td class="n">${sol(S('alq'))}</td><td class="n">${sol(S('perd'))}</td><td class="n">${sol(S('herr'))}</td><td class="n">${sol(S('otros'))}</td><td class="n"><b>${sol(S('neto'))}</b></td><td></td></tr>`;
   $('#detServ').innerHTML=detalleServicios(vis);ajustarBarra();pintarDocs();
@@ -329,6 +331,12 @@ const celWa=c=>{const d=String(c||'').replace(/\D/g,'');return d.length===9&&d[0
 function resumenTexto(t,r,wa){
   const b=s=>wa?'*'+s+'*':s,tar=TAR[t.modo],L=[];
   L.push(b('M&M Telecomunicaciones · Resumen de pago'));
+  /* Torre, almacén y administración: no cobran bono por servicios; el resumen es solo de descuentos */
+  if(t.area&&t.area!=='Técnico'){L.push('Hola '+nombrePila(t).split(' ')[0]+', este es el detalle de tus descuentos para el pago del '+fec(D.pago||D.corte)+'.');
+    const ds=[['Préstamos y adelantos',r.prest],['Alquileres',r.alq],['Pérdida de herramientas o equipos',r.perd],['Herramientas',r.herr],['Penalidad del cliente',r.penCli]].filter(x=>x[1]>0);
+    L.push('',b('Descuentos'));if(ds.length){for(const [n,v] of ds)L.push('• '+n+': '+solT(v));L.push(b('Total descuentos: '+solT(r.desc)));}else L.push('• Sin descuentos en este pago.');
+    const sl=repTec(t).filter(x=>x.de===(D.pago||D.corte));if(sl.length){L.push('Pasan a otra fecha de pago:');for(const x of sl)L.push('• '+solT(x.monto)+' de '+CONC_REP[x.concepto].toLowerCase()+' se descontará el '+fec(x.a));}
+    L.push('','Si tienes alguna consulta, comunícate con la oficina.');return L.join('\n');}
   L.push('Hola '+nombrePila(t).split(' ')[0]+', este es el detalle de tu '+(t.modo==='planilla'?'bono (planilla)':'pago por producción')+' del '+fec(D.periodos[t.modo][0])+' al '+fec(D.corte)+'. Fecha de pago: '+fec(D.pago||D.corte)+'.');
   L.push('',b('Servicios pagados'));
   for(const [k,n] of CONC)if(r.c[k])L.push('• '+n+': '+r.c[k]+' × '+solT(tar[k])+' = '+solT(r.c[k]*(+tar[k]||0)));
@@ -466,14 +474,14 @@ async function exportarExcel(){
   let X;try{X=await cargarSheetJS()}catch(e){toast('No se pudo preparar el Excel ('+e.message+'). Usa "Descargar CSV".');return}
   const pago=D.pago||D.corte,todos=D.tecnicos.map(t=>({t,r:calc(t)})),n2=v=>r2(+v||0),wb=X.utils.book_new();
   /* 1. Liquidación */
-  const cab=['Técnico','Modalidad','Periodo','Realizadas','Pagados','Infancia %','Bruto','Factor','Pago','Préstamos','  de ellos: agregados en quincena','  de ellos: cambio de fecha','Alquileres','  de ellos: agregados en quincena','  de ellos: cambio de fecha','Pérdida','  de ellos: cuota de documento','  de ellos: cambio de fecha','Herramientas','  de ellos: cambio de fecha','Penalidad por infancia','Penalidad del cliente','Total descuentos','Neto a pagar','Saldo para siguientes pagos','Estado','Celular','Correo'];
+  const cab=['Técnico','Área','Cargo','Modalidad','Periodo','Realizadas','Pagados','Infancia %','Bruto','Factor','Pago','Préstamos','  de ellos: agregados en quincena','  de ellos: cambio de fecha','Alquileres','  de ellos: agregados en quincena','  de ellos: cambio de fecha','Pérdida','  de ellos: cuota de documento','  de ellos: cambio de fecha','Herramientas','  de ellos: cambio de fecha','Penalidad por infancia','Penalidad del cliente','Total descuentos','Neto a pagar','Saldo para siguientes pagos','Estado','Celular','Correo'];
   const filas=[cab];
   for(const {t,r} of todos){const q=r.Q,rep=q.rep;
-    filas.push([t.nombre,MODO[t.modo],fec(D.periodos[t.modo][0])+' al '+fec(D.corte),r.act,r.serv,n2(100*r.inf),n2(r.bruto),r.pago===0&&r.bruto>0?'× 0':r.x2?'× 2':'× 1',n2(r.pago),
+    filas.push([t.nombre,t.area||'Técnico',t.cargo||'',MODO[t.modo],fec(D.periodos[t.modo][0])+' al '+fec(D.corte),r.act,r.serv,n2(100*r.inf),n2(r.bruto),r.pago===0&&r.bruto>0?'× 0':r.x2?'× 2':'× 1',n2(r.pago),
       n2(r.prest),n2(q.prest-rep.prest),n2(rep.prest),n2(r.alq),n2(q.alq-rep.alq),n2(rep.alq),n2(r.perd),n2(r.perdDoc),n2(rep.perd),n2(r.herr),n2(rep.herr),n2(r.penInf),n2(r.penCli),n2(r.desc),n2(r.neto),n2(r.saldo),r.estado,String(val(t,'cel')||''),String(val(t,'email')||'')])}
   const S=i=>n2(filas.slice(1).reduce((s,f)=>s+(+f[i]||0),0));
-  filas.push(['Total ('+todos.length+')','','',S(3),S(4),'',S(6),'',S(8),S(9),S(10),S(11),S(12),S(13),S(14),S(15),S(16),S(17),S(18),S(19),S(20),S(21),S(22),S(23),S(24),'','','']);
-  X.utils.book_append_sheet(wb,hojaExcel(X,filas,[30,11,24,10,9,9,11,7,11,11,12,12,11,12,12,10,12,12,12,12,12,12,13,12,13,26,12,30],[6,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24]),'Liquidación');
+  filas.push(['Total ('+todos.length+')','','','','',S(5),S(6),'',S(8),'',S(10),S(11),S(12),S(13),S(14),S(15),S(16),S(17),S(18),S(19),S(20),S(21),S(22),S(23),S(24),S(25),S(26),'','','']);
+  X.utils.book_append_sheet(wb,hojaExcel(X,filas,[30,16,28,11,24,10,9,9,11,7,11,11,12,12,11,12,12,10,12,12,12,12,12,12,13,12,13,26,12,30],[8,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26]),'Liquidación');
   /* 2. Servicios: cantidad, tarifa y subtotal por concepto */
   const cs=['Técnico','Modalidad'];for(const [,n] of CONC)cs.push(n+' (cant.)',n+' (tarifa)',n+' (S/)');cs.push('Bruto','Factor','Pago');
   const fs=[cs];for(const {t,r} of todos){const tar=TAR[t.modo],f=[t.nombre,MODO[t.modo]];for(const [k] of CONC)f.push(r.c[k]||0,+tar[k]||0,n2((r.c[k]||0)*(+tar[k]||0)));f.push(n2(r.bruto),r.pago===0&&r.bruto>0?'× 0':r.x2?'× 2':'× 1',n2(r.pago));fs.push(f)}
