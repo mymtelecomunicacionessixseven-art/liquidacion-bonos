@@ -230,7 +230,7 @@ function calc(t){
   const cesado=R.cese&&!!val(t,'cesado'),faltas=+val(t,'faltas')||0,memo=!!val(t,'memo'),x2v=!!val(t,'x2');
   const infAplica=!e.exInf&&inf>TAR.infMax;
   const garAnt=0; /* §6.7 sin efecto desde el 28/11/2026: ya no se descuenta la garantía de una instalación pagada antes */
-  const penCli=R.penCli?+val(t,'penCli')||0:0,Q=quinTec(t),prest=Math.max(0,r2((+val(t,'prest')||0)+Q.prest)),alq=Math.max(0,r2((+val(t,'alq')||0)+Q.alq)),perdDoc=cuotasDoc(t).monto,perd=Math.max(0,r2((e.perd!==undefined?+e.perd||0:perdDoc)+Q.rep.perd)),perdMan=perd,herr=Math.max(0,r2((+val(t,'herr')||0)+Q.herr));
+  const penCli=R.penCli?+val(t,'penCli')||0:0,Q=quinTec(t),prest=Math.max(0,r2((+val(t,'prest')||0)+Q.prest)),alq=Math.max(0,r2((+val(t,'alq')||0)+Q.alq)),perdDoc=cuotasDoc(t).monto,perd=Math.max(0,r2((e.perd!==undefined?+e.perd||0:perdDoc)+Q.perd)),perdMan=perd,herr=Math.max(0,r2((+val(t,'herr')||0)+Q.herr));
   let pago=0,estado='',clase='ok',penInf=0,x2=false;
   if(t.modo==='planilla'){
     const bloq=cesado?'Cesado':R.infPlan&&infAplica?'Infancia mayor al máximo':R.faltas&&faltas>=TAR.faltasMax?'Inasistencias':R.memo&&memo?'Memorándum':'';
@@ -306,7 +306,7 @@ function detalle(t,r){
 }
 
 /* ---------- Cambiar la fecha de pago de un descuento (préstamo, alquiler, pérdida o herramientas) ---------- */
-function etqQ(r,k){const rep=r.Q.rep[k]||0,nue=k==='perd'?0:r2((r.Q[k]||0)-rep),c=`corte del ${fec(D.pago||D.corte)}`;let s='';
+function etqQ(r,k){const rep=r.Q.rep[k]||0,nue=r2((r.Q[k]||0)-rep),c=`corte del ${fec(D.pago||D.corte)}`;let s='';
   if(nue)s+=`<div class="docOk" title="Agregado en Descuentos de la quincena (${c}); ya está sumado en la casilla">incluye quincena ${sol(nue)}</div>`;
   if(rep)s+=`<div class="docOk rep" title="Cambio de fecha de pago; ya está sumado en la casilla">${rep<0?'pasa a otra fecha':'viene de otra fecha'} ${rep<0?'−':'+'}${sol(Math.abs(rep))}</div>`;
   return s}
@@ -602,7 +602,7 @@ const YA_INCLUIDOS=new Set(['lmx19elzonl0e1']); /* adelanto de Laura Rojas del 2
 const r2=v=>Math.round(v*100)/100;
 const normN=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().replace(/[^A-Z ]/g,' ').split(/\s+/).filter(Boolean).sort().join(' ');
 const cuotasQ=n=>{const k=n.fechas.length,c=r2(n.monto/k);return n.fechas.map((f,i)=>({f,imp:i===k-1?r2(n.monto-c*(k-1)):c}))};
-const CAMPO_Q={'Adelanto':'prest','Préstamo':'prest','Otro':'prest','Herramientas o materiales':'herr','Alquiler de unidad':'alq'};
+const CAMPO_Q={'Adelanto':'prest','Préstamo':'prest','Otro':'prest','Herramientas o materiales':'herr','Alquiler de unidad':'alq','Pérdida o daño':'perd'};
 let QUIN=[],SYNCQ=null,QUIN_ESTADO='',QREP=[];
 /* Cambios de fecha de pago (reprogramaciones): se guardan en el espacio "quincena" del servidor de MYM, junto a los descuentos agregados,
    para que esta liquidación y la página de descuentos de quincena los vean igual. {id,tecnico,concepto,monto,de,a,motivo,creado} */
@@ -611,12 +611,12 @@ const fISO=/^\d{4}-\d{2}-\d{2}$/;
 function limpiarRep(lista){return (Array.isArray(lista)?lista:[]).filter(x=>x&&typeof x.id==='string'&&typeof x.tecnico==='string'&&CONC_REP[x.concepto]&&+x.monto>0&&+x.monto<1e6&&fISO.test(x.de||'')&&fISO.test(x.a||'')&&x.de!==x.a)
   .map(x=>({id:x.id,tecnico:x.tecnico,concepto:x.concepto,monto:r2(+x.monto),de:x.de,a:x.a,motivo:String(x.motivo||'').slice(0,120),creado:String(x.creado||'')}))}
 const repTec=t=>{const nt=normN(t.nombre);return QREP.filter(x=>normN(x.tecnico)===nt)};
-function quinTec(t){const o={prest:0,alq:0,herr:0,rep:{prest:0,alq:0,perd:0,herr:0}};const nt=normN(t.nombre),corte=(D&&(D.pago||D.corte))||'';
+function quinTec(t){const o={prest:0,alq:0,herr:0,perd:0,rep:{prest:0,alq:0,perd:0,herr:0}};const nt=normN(t.nombre),corte=(D&&(D.pago||D.corte))||'';
   for(const n of QUIN){if(!n||YA_INCLUIDOS.has(n.id)||normN(n.tecnico)!==nt||!Array.isArray(n.fechas))continue;
     for(const c of cuotasQ(n))if(c.f===corte){const k=CAMPO_Q[n.tipo]||'prest';o[k]=r2(o[k]+c.imp)}}
   /* Lo que se movió a otra fecha sale de este pago; lo que se movió hacia esta fecha entra */
   for(const x of repTec(t)){const s=x.de===corte?-1:x.a===corte?1:0;if(s)o.rep[x.concepto]=r2(o.rep[x.concepto]+s*x.monto)}
-  for(const k of ['prest','alq','herr'])o[k]=r2(o[k]+o.rep[k]);
+  for(const k of ['prest','alq','herr','perd'])o[k]=r2(o[k]+o.rep[k]);
   return o}
 function leerQuinLocal(){try{const a=JSON.parse(localStorage.getItem(LS_QUIN)||'[]');return Array.isArray(a)?a:[]}catch(e){return []}}
 function ponerQuin(lista,origen,rep){const s=JSON.stringify(lista||[]),rp=limpiarRep(rep);if(s===JSON.stringify(QUIN)&&origen===QUIN_ESTADO&&JSON.stringify(rp)===JSON.stringify(QREP))return;QUIN=lista||[];QUIN_ESTADO=origen;QREP=rp;pintar()}
