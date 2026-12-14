@@ -151,7 +151,7 @@ details summary{cursor:pointer;font-weight:600}
     <span id="acciones"><button id="xlsx">Descargar Excel</button> <button id="csv">Descargar CSV</button> <button id="imprimir">Imprimir</button> <button id="reset">Restablecer datos de la Torre</button></span>
   </div>
   <div class="tw"><table id="tabPrin">
-    <thead><tr><th>Técnico</th><th title="Marca para no aplicarle a este técnico la penalidad por averías de infancia">Exonerar</th><th>Modalidad</th><th class="n" title="Órdenes completadas en la Torre en el período (cuentan para la meta)">Realiz.</th><th class="n" title="Servicios que se pagan: todos los realizados">Pagados</th><th class="n">Infancia</th><th class="n">Bruto</th><th class="n">Préstamos</th><th class="n">Alquileres</th><th class="n">Pérdida <a href="#docsCaja" class="subirDoc" title="Subir documento de pérdida">+ doc.</a></th><th class="n">Herramientas</th><th class="n">Otros desc.</th><th class="n">Neto a pagar</th><th>Estado</th></tr></thead>
+    <thead><tr><th>Técnico</th><th title="Marca para no aplicarle a este técnico la penalidad por averías de infancia">Exonerar</th><th>Modalidad</th><th class="n" title="Órdenes completadas en la Torre en el período (cuentan para la meta)">Realiz.</th><th class="n" title="Servicios que se pagan: todos los realizados">Pagados</th><th class="n">Infancia</th><th class="n">Bruto</th><th class="n">Préstamos</th><th class="n">Alquileres de carros</th><th class="n">Pérdida <a href="#docsCaja" class="subirDoc" title="Subir documento de pérdida">+ doc.</a></th><th class="n">Herramientas</th><th class="n">Otros desc.</th><th class="n">Neto a pagar</th><th>Estado</th></tr></thead>
     <tbody id="tabla"></tbody>
     <tfoot id="pie"></tfoot>
   </table></div>
@@ -189,7 +189,7 @@ details summary{cursor:pointer;font-weight:600}
       <li><b>Planilla</b> (política de bonificaciones): bono por servicio. Sin bono si las averías de infancia superan el máximo, con 2 o más inasistencias injustificadas, memorándum o cese. Con la meta de actividades (todas: instalaciones, averías y rutinas), el bono va × 2 automáticamente.</li>
       <li><b>Producción</b> (política de pago por producción): pago por servicio, sin multiplicador. Si la infancia supera el máximo, penalidad por cada código ejecutado en el período.</li>
       <li>Desde el 28/11 se pagan todas las órdenes completadas: también las sin foto de acta y las instalaciones con garantía y su atención (cláusulas de acta y de exclusión por garantía eliminadas). Traslados y cambios de equipo se pagan con su tarifa en "Valores usados en el cálculo".</li>
-      <li>Neto = pago − (garantía de instalación anterior + penalidad del cliente + préstamos + alquileres + pérdida [+ penalidad por infancia]). Lo que no alcanza queda como saldo para meses siguientes.</li>
+      <li>Neto = pago − (garantía de instalación anterior + penalidad del cliente + préstamos + alquileres de carros + pérdida [+ penalidad por infancia]). Lo que no alcanza queda como saldo para meses siguientes.</li>
     </ul>
   </details>
 </main>
@@ -272,7 +272,7 @@ function pintar(){
   $('#pie').innerHTML=`<tr><td colspan="3"><b>Total (${vis.length})</b></td><td class="n"><b>${S('act')}</b></td><td class="n"><b>${S('serv')}</b></td><td></td><td class="n"><b>${sol(S('pago'))}</b></td><td class="n">${sol(S('prest'))}</td><td class="n">${sol(S('alq'))}</td><td class="n">${sol(S('perd'))}</td><td class="n">${sol(S('herr'))}</td><td class="n">${sol(S('otros'))}</td><td class="n"><b>${sol(S('neto'))}</b></td><td></td></tr>`;
   $('#detServ').innerHTML=detalleServicios(vis);ajustarBarra();pintarDocs();
   $('#g1').innerHTML=barras('Neto a pagar por técnico',vis.map(x=>({n:corto(x.t.nombre),v:[x.r.pago,x.r.desc,x.r.neto]})),['Pago','Descuentos','Neto']);
-  const tipos=[['Penalidad del cliente','penCli'],['Penalidad por infancia','penInf'],['Préstamos','prest'],['Alquileres','alq'],['Pérdida','perd'],['Herramientas','herr']];
+  const tipos=[['Penalidad del cliente','penCli'],['Penalidad por infancia','penInf'],['Préstamos','prest'],['Alquileres de carros','alq'],['Pérdida','perd'],['Herramientas','herr']];
   $('#g2').innerHTML=barras('Descuentos por tipo',tipos.map(([n,k])=>({n,v:[vis.filter(x=>x.t.modo==='planilla').reduce((s,x)=>s+x.r[k],0),vis.filter(x=>x.t.modo==='produccion').reduce((s,x)=>s+x.r[k],0)]})),['Planilla','Producción']);
 }
 /* Barra horizontal arriba del detalle, sincronizada con la tabla */
@@ -286,7 +286,7 @@ function detalleServicios(vis){
   const celda=(c,v)=>c?`<td class="n"><div class="q">${c}×${nf(v)}</div><b>${nf(c*v)}</b></td>`:'<td class="n mut">—</td>';
   const m=x=>x?`<td class="n">${nf(x)}</td>`:'<td class="n mut">—</td>';
   const th=(t,full)=>`<th class="n" title="${esc(full||t)}">${esc(t)}</th>`;
-  const cab=`<thead><tr><th>Técnico</th>${CONC.map(([k,n])=>th(CORTO[k]||n,n)).join('')}${th('Regular','Pago regular')}${th('Factor')}${th('Pago')}${th('Pen. infancia','Penalidad por infancia')}${th('Pen. cliente','Penalidad del cliente')}${th('Prést.','Préstamos')}${th('Alquil.','Alquileres')}${th('Pérdida')}${th('Herram.','Herramientas')}${th('Neto')}</tr></thead>`;
+  const cab=`<thead><tr><th>Técnico</th>${CONC.map(([k,n])=>th(CORTO[k]||n,n)).join('')}${th('Regular','Pago regular')}${th('Factor')}${th('Pago')}${th('Pen. infancia','Penalidad por infancia')}${th('Pen. cliente','Penalidad del cliente')}${th('Prést.','Préstamos')}${th('Alq. carros','Alquileres de carros')}${th('Pérdida')}${th('Herram.','Herramientas')}${th('Neto')}</tr></thead>`;
   const cuerpo=vis.map(({t,r})=>{const tar=TAR[t.modo],f=r.aplaza?'—':r.pago===0&&r.bruto>0?'× 0':r.x2?'× 2':'× 1';
     return `<tr><td title="${esc(t.nombre)} · ${MODO[t.modo]}"><b>${esc(corto(t.nombre))}</b> <span class="q">${t.modo==='planilla'?'Pl.':'Prod.'}</span></td>${CONC.map(([k])=>celda(r.c[k],+tar[k]||0)).join('')}<td class="n">${nf(r.bruto)}</td><td class="n"><span class="chip ${f==='× 0'?'mal':f==='× 2'?'ok':'neu'}" title="${esc(r.estado)}">${f}</span></td><td class="n">${nf(r.pago)}</td>${m(r.penInf)}${m(r.penCli)}${m(r.prest)}${m(r.alq)}${m(r.perd)}${m(r.herr)}<td class="n"><b>${nf(r.neto)}</b></td></tr>`}).join('');
   const S=k=>vis.reduce((s,x)=>s+x.r[k],0),SC=k=>vis.reduce((s,x)=>s+x.r.c[k],0),SM=k=>vis.reduce((s,x)=>s+x.r.c[k]*(+TAR[x.t.modo][k]||0),0);
@@ -304,7 +304,7 @@ function detalle(t,r){
   ${t.modo==='planilla'?`${f('real',`Actividades realizadas (meta ${TAR.meta}): ${r.act>=TAR.meta?'llega':'faltan '+(TAR.meta-r.act)}`,r.act)}${f('faltas','Inasistencias injustificadas',val(t,'faltas')||'')}${chk('memo','Memorándum o falta de conducta')}`:`${f('cod','Códigos ejecutados',val(t,'cod'))}<div class="campo"><span>Penalidad por infancia</span><b>${sol(r.penInf)}</b></div>`}
   ${r.nSinActa?`<div class="campo"><span>Órdenes sin foto de acta en la Torre (ya incluidas en el pago)</span><span class="chip neu">${r.nSinActa}</span></div>`:''}
   ${chk('exInf','Exonerar de la penalidad por infancia')}${chk('cesado','Cesó antes de la fecha de pago')}</div>
-  <div><h3>Descuentos</h3>${f('penCli','Penalidad del cliente',val(t,'penCli')||'')}${f('prest','Préstamos',val(t,'prest')||'')}${f('alq','Alquileres',val(t,'alq')||'')}${f('perd',r.perdDoc?`Pérdida (cuota de documento ${sol(r.perdDoc)})`:'Pérdida',r.perd||'')}${f('herr','Herramientas',val(t,'herr')||'')}
+  <div><h3>Descuentos</h3>${f('penCli','Penalidad del cliente',val(t,'penCli')||'')}${f('prest','Préstamos',val(t,'prest')||'')}${f('alq','Alquileres de carros',val(t,'alq')||'')}${f('perd',r.perdDoc?`Pérdida (cuota de documento ${sol(r.perdDoc)})`:'Pérdida',r.perd||'')}${f('herr','Herramientas',val(t,'herr')||'')}
   <div class="campo"><b>Total descuentos</b><b>${sol(r.desc)}</b></div><div class="campo"><b>Neto a pagar</b><b>${sol(r.neto)}</b></div>${r.saldo?`<div class="campo"><span>Saldo para meses siguientes</span><b>${sol(r.saldo)}</b></div>`:''}
   ${cambioFecha(t,r)}</div>
   <div><h3>Observaciones de la Torre</h3><p class="mut" style="margin:0">${esc(t.obs||'Sin observaciones.')}</p></div>
@@ -339,7 +339,7 @@ function resumenTexto(t,r,wa){
   L.push(b('M&M Telecomunicaciones · Resumen de pago'));
   /* Torre, almacén y administración: no cobran bono por servicios; el resumen es solo de descuentos */
   if(t.area&&t.area!=='Técnico'){L.push('Hola '+nombrePila(t).split(' ')[0]+', este es el detalle de tus descuentos para el pago del '+fec(D.pago||D.corte)+'.');
-    const ds=[['Préstamos y adelantos',r.prest],['Alquileres',r.alq],['Pérdida de herramientas o equipos',r.perd],['Herramientas',r.herr],['Penalidad del cliente',r.penCli]].filter(x=>x[1]>0);
+    const ds=[['Préstamos y adelantos',r.prest],['Alquileres de carros',r.alq],['Pérdida de herramientas o equipos',r.perd],['Herramientas',r.herr],['Penalidad del cliente',r.penCli]].filter(x=>x[1]>0);
     L.push('',b('Descuentos'));if(ds.length){for(const [n,v] of ds)L.push('• '+n+': '+solT(v));L.push(b('Total descuentos: '+solT(r.desc)));}else L.push('• Sin descuentos en este pago.');
     const sl=repTec(t).filter(x=>x.de===(D.pago||D.corte));if(sl.length){L.push('Pasan a otra fecha de pago:');for(const x of sl)L.push('• '+solT(x.monto)+' de '+CONC_REP[x.concepto].toLowerCase()+' se descontará el '+fec(x.a));}
     L.push('','Si tienes alguna consulta, comunícate con la oficina.');return L.join('\n');}
@@ -350,7 +350,7 @@ function resumenTexto(t,r,wa){
   if(t.modo==='planilla'){L.push(r.aplaza?'Avance del bono: '+solT(r.bruto)+'. Se paga el '+fec(D.bonoPago)+', con el cierre del mes.':r.x2?'Bono regular: '+solT(r.bruto)+' × 2 (llegaste a '+TAR.meta+' actividades) = '+b(solT(r.pago)):r.pago<r.bruto?'Bono: '+solT(r.bruto)+', no se paga ('+r.estado.toLowerCase()+'): '+b(solT(r.pago)):'Bono: '+b(solT(r.pago)));
     L.push('Actividades realizadas: '+r.act+(r.x2?'':' (meta '+TAR.meta+')')+' · Infancia: '+pct(r.inf));}
   else{L.push('Pago por producción: '+b(solT(r.pago)));L.push('Actividades realizadas: '+r.act+' · Infancia: '+pct(r.inf));}
-  const des=[['Penalidad por infancia',r.penInf],['Penalidad del cliente',r.penCli],['Préstamos y adelantos',r.prest],['Alquiler de unidad',r.alq],['Pérdida de herramientas o equipos',r.perd],['Herramientas',r.herr]].filter(x=>x[1]>0);
+  const des=[['Penalidad por infancia',r.penInf],['Penalidad del cliente',r.penCli],['Préstamos y adelantos',r.prest],['Alquiler de carro',r.alq],['Pérdida de herramientas o equipos',r.perd],['Herramientas',r.herr]].filter(x=>x[1]>0);
   L.push('',b('Descuentos'));
   if(des.length){for(const [n,v] of des)L.push('• '+n+': '+solT(v));L.push('Total descuentos: '+solT(r.desc));}else L.push('• Sin descuentos.');
   const sale=repTec(t).filter(x=>x.de===(D.pago||D.corte));
@@ -462,7 +462,7 @@ $('#buscar').addEventListener('input',e=>{FIL.q=e.target.value;pintar()});
 $('#reset').onclick=()=>{if(!confirm('¿Borrar todas las ediciones de este pago (para todos los que usan el link) y volver a los datos de la Torre?'))return;for(const k of Object.keys(ED))if(!D.edPago||k.endsWith('@'+D.edPago))delete ED[k];TAR=structuredClone(TAR0);guardar();pintarTarifas();pintarReglas();pintar();toast('Valores de la Torre restablecidos')};
 $('#imprimir').onclick=()=>window.print();
 $('#csv').onclick=()=>{
-  const h=['Tecnico','Modalidad',...CONC.map(([,n])=>n),'Infancia %','Pago','Garantia anterior','Penalidad cliente','Penalidad infancia','Prestamos','Alquileres','Perdida','Herramientas','Total descuentos','Neto a pagar','Saldo','Estado'];
+  const h=['Tecnico','Modalidad',...CONC.map(([,n])=>n),'Infancia %','Pago','Garantia anterior','Penalidad cliente','Penalidad infancia','Prestamos','Alquileres de carros','Perdida','Herramientas','Total descuentos','Neto a pagar','Saldo','Estado'];
   const rows=D.tecnicos.map(t=>{const r=calc(t);return [t.nombre,MODO[t.modo],...CONC.map(([k])=>r.c[k]),(100*r.inf).toFixed(1),r.pago,r.garAnt,r.penCli,r.penInf,r.prest,r.alq,r.perd,r.herr,r.desc,r.neto,r.saldo,r.estado]});
   const csv='﻿'+[h,...rows].map(r=>r.map(v=>{let s=String(v??'');if(/^[=+\-@]/.test(s))s="'"+s;return '"'+s.replace(/"/g,'""')+'"'}).join(';')).join('\r\n');
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download='liquidacion-'+D.corte+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)};
@@ -480,7 +480,7 @@ async function exportarExcel(){
   let X;try{X=await cargarSheetJS()}catch(e){toast('No se pudo preparar el Excel ('+e.message+'). Usa "Descargar CSV".');return}
   const pago=D.pago||D.corte,todos=D.tecnicos.map(t=>({t,r:calc(t)})),n2=v=>r2(+v||0),wb=X.utils.book_new();
   /* 1. Liquidación */
-  const cab=['Técnico','Área','Cargo','Modalidad','Periodo','Realizadas','Pagados','Infancia %','Bruto','Factor','Pago','Préstamos','  de ellos: agregados en quincena','  de ellos: cambio de fecha','Alquileres','  de ellos: agregados en quincena','  de ellos: cambio de fecha','Pérdida','  de ellos: cuota de documento','  de ellos: cambio de fecha','Herramientas','  de ellos: cambio de fecha','Penalidad por infancia','Penalidad del cliente','Total descuentos','Neto a pagar','Saldo para siguientes pagos','Estado','Celular','Correo'];
+  const cab=['Técnico','Área','Cargo','Modalidad','Periodo','Realizadas','Pagados','Infancia %','Bruto','Factor','Pago','Préstamos','  de ellos: agregados en quincena','  de ellos: cambio de fecha','Alquileres de carros','  de ellos: agregados en quincena','  de ellos: cambio de fecha','Pérdida','  de ellos: cuota de documento','  de ellos: cambio de fecha','Herramientas','  de ellos: cambio de fecha','Penalidad por infancia','Penalidad del cliente','Total descuentos','Neto a pagar','Saldo para siguientes pagos','Estado','Celular','Correo'];
   const filas=[cab];
   for(const {t,r} of todos){const q=r.Q,rep=q.rep;
     filas.push([t.nombre,t.area||'Técnico',t.cargo||'',MODO[t.modo],fec(D.periodos[t.modo][0])+' al '+fec(D.corte),r.act,r.serv,n2(100*r.inf),n2(r.bruto),r.aplaza?'Bono al '+fec(D.bonoPago):r.pago===0&&r.bruto>0?'× 0':r.x2?'× 2':'× 1',n2(r.pago),
@@ -612,7 +612,7 @@ const CAMPO_Q={'Adelanto':'prest','Préstamo':'prest','Otro':'prest','Herramient
 let QUIN=[],SYNCQ=null,QUIN_ESTADO='',QREP=[];
 /* Cambios de fecha de pago (reprogramaciones): se guardan en el espacio "quincena" del servidor de MYM, junto a los descuentos agregados,
    para que esta liquidación y la página de descuentos de quincena los vean igual. {id,tecnico,concepto,monto,de,a,motivo,creado} */
-const CONC_REP={prest:'Préstamos',alq:'Alquileres',perd:'Pérdida',herr:'Herramientas'};
+const CONC_REP={prest:'Préstamos',alq:'Alquileres de carros',perd:'Pérdida',herr:'Herramientas'};
 const fISO=/^\d{4}-\d{2}-\d{2}$/;
 function limpiarRep(lista){return (Array.isArray(lista)?lista:[]).filter(x=>x&&typeof x.id==='string'&&typeof x.tecnico==='string'&&CONC_REP[x.concepto]&&+x.monto>0&&+x.monto<1e6&&fISO.test(x.de||'')&&fISO.test(x.a||'')&&x.de!==x.a)
   .map(x=>({id:x.id,tecnico:x.tecnico,concepto:x.concepto,monto:r2(+x.monto),de:x.de,a:x.a,motivo:String(x.motivo||'').slice(0,120),creado:String(x.creado||'')}))}
