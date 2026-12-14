@@ -216,9 +216,14 @@ const MODO={planilla:'Planilla',produccion:'Producción'};
 let D=null,ED={},TAR=structuredClone(TAR0),FIL={m:'',q:''},ABIERTA=null,CLAVE_ED='';
 
 /* ---------- Cálculo ---------- */
-const val=(t,k)=>{const e=ED[t.id]||{};return e[k]!==undefined?e[k]:(t[k]!==undefined?t[k]:0)};
+/* Las ediciones van por pago (id@fecha) para que las de un corte no reemplacen los datos del siguiente; el celular y el correo valen para todos */
+const CONTACTO=['cel','email'];
+const eid=(id,k)=>D&&D.edPago&&!CONTACTO.includes(k)?id+'@'+D.edPago:id;
+/* El bono de planilla se paga al cierre del mes: en el pago del 15 se muestra el avance, sin sumarlo */
+const bonoDespues=t=>t.modo==='planilla'&&D.bonoPago&&D.bonoPago>(D.pago||D.corte);
+const val=(t,k)=>{const e=ED[eid(t.id,k)]||{};return e[k]!==undefined?e[k]:(t[k]!==undefined?t[k]:0)};
 function calc(t){
-  const R=TAR.reglas,e=ED[t.id]||{};
+  const R=TAR.reglas,e=ED[eid(t.id)]||{};
   /* Cláusula de foto de acta eliminada el 28/11: las órdenes completadas sin acta también se pagan */
   /* 28/11: se pagan todas las completadas. Cláusulas de acta y de exclusión por garantía eliminadas; traslados y cambios van a su tarifa */
   const tar=TAR[t.modo],c={},sa=t.sinActa||{},gr=t.garantia||{};for(const [k] of CONC)c[k]=(+val(t,k)||0)+(+sa[k]||0)+(+gr[k]||0);
@@ -231,21 +236,22 @@ function calc(t){
   const infAplica=!e.exInf&&inf>TAR.infMax;
   const garAnt=0; /* §6.7 sin efecto desde el 28/11/2026: ya no se descuenta la garantía de una instalación pagada antes */
   const penCli=R.penCli?+val(t,'penCli')||0:0,Q=quinTec(t),prest=Math.max(0,r2((+val(t,'prest')||0)+Q.prest)),alq=Math.max(0,r2((+val(t,'alq')||0)+Q.alq)),perdDoc=cuotasDoc(t).monto,perd=Math.max(0,r2((e.perd!==undefined?+e.perd||0:perdDoc)+Q.perd)),perdMan=perd,herr=Math.max(0,r2((+val(t,'herr')||0)+Q.herr));
-  let pago=0,estado='',clase='ok',penInf=0,x2=false;
+  let pago=0,estado='',clase='ok',penInf=0,x2=false;const aplaza=bonoDespues(t);
   if(t.modo==='planilla'){
     const bloq=cesado?'Cesado':R.infPlan&&infAplica?'Infancia mayor al máximo':R.faltas&&faltas>=TAR.faltasMax?'Inasistencias':R.memo&&memo?'Memorándum':'';
     /* 28/11: el × 2 ya no requiere validación de las gerencias; se aplica al llegar a la meta */
     x2=!bloq&&R.x2&&act>=TAR.meta;
     pago=bloq?0:bruto*(x2?2:1);estado=bloq||(x2?'Cobra × 2':'Cobra');clase=bloq?'mal':'ok';
+    if(aplaza&&!cesado){pago=0;x2=false;estado='Bono se paga el '+fec(D.bonoPago).slice(0,5);clase='neu'}
   }else{
     penInf=R.infProd&&infAplica?cod*TAR.penCod:0;
     pago=cesado?0:bruto;estado=cesado?'Cesado':penInf?'Cobra con penalidad de infancia':'Cobra';clase=cesado?'mal':penInf?'ave':'ok';
   }
   const otros=garAnt+penCli+penInf,desc=otros+prest+alq+perd+herr;
-  const neto=cesado?0:Math.max(0,pago-desc),saldo=cesado?0:Math.max(0,desc-pago);
+  const neto=cesado?0:Math.max(0,pago-desc),saldo=cesado||aplaza?0:Math.max(0,desc-pago);
   if(!cesado&&pago>0&&neto===0){estado='Descuentos cubren el pago';clase='ave'}
   if(!pago&&!cesado&&clase==='ok'){estado='Sin pago';clase='neu'}
-  return {Q,nSinActa,c,bruto,pago,inst,gar,inf,cod,serv,act,garAnt,penCli,penInf,prest,alq,perd,perdMan,perdDoc,herr,otros,desc,neto,saldo,estado,clase,x2,cesado,faltas,memo,x2v};
+  return {aplaza,Q,nSinActa,c,bruto,pago,inst,gar,inf,cod,serv,act,garAnt,penCli,penInf,prest,alq,perd,perdMan,perdDoc,herr,otros,desc,neto,saldo,estado,clase,x2,cesado,faltas,memo,x2v};
 }
 
 /* ---------- Vista ---------- */
@@ -255,7 +261,7 @@ function pintar(){
   const todos=D.tecnicos.map(t=>({t,r:calc(t)})),vis=filas().map(t=>({t,r:calc(t)}));
   const tot=m=>todos.filter(x=>!m||x.t.modo===m).reduce((s,x)=>s+x.r.neto,0);
   const desc=todos.reduce((s,x)=>s+x.r.desc,0),cob=todos.filter(x=>x.r.neto>0).length;
-  $('#kpis').innerHTML=[[sol(tot('')),'Total neto a pagar'],[sol(tot('planilla')),'Planilla · '+fec(D.periodos.planilla[0])+' al '+fec(D.periodos.planilla[1])],[sol(tot('produccion')),'Producción · '+fec(D.periodos.produccion[0])+' al '+fec(D.periodos.produccion[1])],[sol(desc),'Descuentos y penalidades'],[cob+' de '+todos.length,'Técnicos que cobran']].map(([b,s])=>`<div class="kpi"><b>${b}</b><span>${esc(s)}</span></div>`).join('');
+  $('#kpis').innerHTML=[[sol(tot('')),'Total neto a pagar'],[sol(tot('planilla')),'Planilla · '+fec(D.periodos.planilla[0])+' al '+fec(D.periodos.planilla[1])+(D.bonoPago&&D.bonoPago>(D.pago||D.corte)?' (bono se paga el '+fec(D.bonoPago).slice(0,5)+')':'')],[sol(tot('produccion')),'Producción · '+fec(D.periodos.produccion[0])+' al '+fec(D.periodos.produccion[1])],[sol(desc),'Descuentos y penalidades'],[cob+' de '+todos.length,'Técnicos que cobran']].map(([b,s])=>`<div class="kpi"><b>${b}</b><span>${esc(s)}</span></div>`).join('');
   const sinCl=D.tecnicos.reduce((s,t)=>s+(t.sinOrig||0),0),av=[];
   if(sinCl)av.push(`<b>${sinCl} instalaciones sin clasificar</b> (la Torre no dice si son horizontales o verticales) están sumadas en Horizontal. Si alguna es vertical, pásala de Horizontal a Vertical en el técnico.`);
   av.push('Registra a mano lo que la Torre no trae: códigos observados, inasistencias, memorándums y penalidades del cliente.');
@@ -281,7 +287,7 @@ function detalleServicios(vis){
   const m=x=>x?`<td class="n">${nf(x)}</td>`:'<td class="n mut">—</td>';
   const th=(t,full)=>`<th class="n" title="${esc(full||t)}">${esc(t)}</th>`;
   const cab=`<thead><tr><th>Técnico</th>${CONC.map(([k,n])=>th(CORTO[k]||n,n)).join('')}${th('Regular','Pago regular')}${th('Factor')}${th('Pago')}${th('Pen. infancia','Penalidad por infancia')}${th('Pen. cliente','Penalidad del cliente')}${th('Prést.','Préstamos')}${th('Alquil.','Alquileres')}${th('Pérdida')}${th('Herram.','Herramientas')}${th('Neto')}</tr></thead>`;
-  const cuerpo=vis.map(({t,r})=>{const tar=TAR[t.modo],f=r.pago===0&&r.bruto>0?'× 0':r.x2?'× 2':'× 1';
+  const cuerpo=vis.map(({t,r})=>{const tar=TAR[t.modo],f=r.aplaza?'—':r.pago===0&&r.bruto>0?'× 0':r.x2?'× 2':'× 1';
     return `<tr><td title="${esc(t.nombre)} · ${MODO[t.modo]}"><b>${esc(corto(t.nombre))}</b> <span class="q">${t.modo==='planilla'?'Pl.':'Prod.'}</span></td>${CONC.map(([k])=>celda(r.c[k],+tar[k]||0)).join('')}<td class="n">${nf(r.bruto)}</td><td class="n"><span class="chip ${f==='× 0'?'mal':f==='× 2'?'ok':'neu'}" title="${esc(r.estado)}">${f}</span></td><td class="n">${nf(r.pago)}</td>${m(r.penInf)}${m(r.penCli)}${m(r.prest)}${m(r.alq)}${m(r.perd)}${m(r.herr)}<td class="n"><b>${nf(r.neto)}</b></td></tr>`}).join('');
   const S=k=>vis.reduce((s,x)=>s+x.r[k],0),SC=k=>vis.reduce((s,x)=>s+x.r.c[k],0),SM=k=>vis.reduce((s,x)=>s+x.r.c[k]*(+TAR[x.t.modo][k]||0),0);
   const pie=`<tfoot><tr><td><b>Total</b></td>${CONC.map(([k])=>`<td class="n"><div class="q">${SC(k)} serv.</div><b>${nf(SM(k))}</b></td>`).join('')}<td class="n"><b>${nf(S('bruto'))}</b></td><td></td><td class="n"><b>${nf(S('pago'))}</b></td>${['penInf','penCli','prest','alq','perd','herr'].map(k=>`<td class="n">${nf(S(k))}</td>`).join('')}<td class="n"><b>${nf(S('neto'))}</b></td></tr></tfoot>`;
@@ -291,7 +297,7 @@ function detalle(t,r){
   const tar=TAR[t.modo],chk=(k,et)=>`<div class="campo"><label for="c_${k}">${et}</label><input type="checkbox" id="c_${k}" data-id="${esc(t.id)}" data-k="${k}" ${val(t,k)?'checked':''}></div>`;
   const f=(k,et,v)=>`<div class="campo"><label>${et}</label>${num(t.id,k,v)}</div>`;
   const cant=CONC.map(([k,n])=>`<div class="campo"><label>${n} <span class="mut">× ${sol(tar[k])} = ${sol(r.c[k]*(+tar[k]||0))}</span></label>${num(t.id,k,val(t,k),1)}</div>`).join('');
-  const garDef=t.garAnt?(+tar[t.garAnt]||0):0,e=ED[t.id]||{};
+  const garDef=t.garAnt?(+tar[t.garAnt]||0):0,e=ED[eid(t.id)]||{};
   return `<div class="det">
   <div><h3>Servicios pagados</h3>${cant}<div class="campo"><b>Pago ${t.modo==='planilla'?'regular':''}</b><b>${sol(r.bruto)}</b></div>${r.x2?`<div class="campo"><b>Con × 2</b><b>${sol(r.pago)}</b></div>`:''}</div>
   <div><h3>Condiciones</h3>${f('inst','Instalaciones (para infancia)',val(t,'inst'))}${f('gar','Instalaciones con garantía',val(t,'gar'))}<div class="campo"><span>Infancia (máx. ${pct(TAR.infMax)})</span><span class="chip ${r.inf>TAR.infMax?'mal':'ok'}">${pct(r.inf)}</span></div>
@@ -341,7 +347,7 @@ function resumenTexto(t,r,wa){
   L.push('',b('Servicios pagados'));
   for(const [k,n] of CONC)if(r.c[k])L.push('• '+n+': '+r.c[k]+' × '+solT(tar[k])+' = '+solT(r.c[k]*(+tar[k]||0)));
   if(!r.serv)L.push('• Sin servicios pagados en el período.');
-  if(t.modo==='planilla'){L.push(r.x2?'Bono regular: '+solT(r.bruto)+' × 2 (llegaste a '+TAR.meta+' actividades) = '+b(solT(r.pago)):r.pago<r.bruto?'Bono: '+solT(r.bruto)+', no se paga ('+r.estado.toLowerCase()+'): '+b(solT(r.pago)):'Bono: '+b(solT(r.pago)));
+  if(t.modo==='planilla'){L.push(r.aplaza?'Avance del bono: '+solT(r.bruto)+'. Se paga el '+fec(D.bonoPago)+', con el cierre del mes.':r.x2?'Bono regular: '+solT(r.bruto)+' × 2 (llegaste a '+TAR.meta+' actividades) = '+b(solT(r.pago)):r.pago<r.bruto?'Bono: '+solT(r.bruto)+', no se paga ('+r.estado.toLowerCase()+'): '+b(solT(r.pago)):'Bono: '+b(solT(r.pago)));
     L.push('Actividades realizadas: '+r.act+(r.x2?'':' (meta '+TAR.meta+')')+' · Infancia: '+pct(r.inf));}
   else{L.push('Pago por producción: '+b(solT(r.pago)));L.push('Actividades realizadas: '+r.act+' · Infancia: '+pct(r.inf));}
   const des=[['Penalidad por infancia',r.penInf],['Penalidad del cliente',r.penCli],['Préstamos y adelantos',r.prest],['Alquiler de unidad',r.alq],['Pérdida de herramientas o equipos',r.perd],['Herramientas',r.herr]].filter(x=>x[1]>0);
@@ -349,7 +355,7 @@ function resumenTexto(t,r,wa){
   if(des.length){for(const [n,v] of des)L.push('• '+n+': '+solT(v));L.push('Total descuentos: '+solT(r.desc));}else L.push('• Sin descuentos.');
   const sale=repTec(t).filter(x=>x.de===(D.pago||D.corte));
   if(sale.length){L.push('Pasan a otra fecha de pago:');for(const x of sale)L.push('• '+solT(x.monto)+' de '+CONC_REP[x.concepto].toLowerCase()+' se descontará el '+fec(x.a));}
-  L.push('',b('Neto a pagar: '+solT(r.neto)));
+  if(!r.aplaza)L.push('',b('Neto a pagar: '+solT(r.neto)));
   if(r.saldo)L.push('Saldo pendiente para los siguientes pagos: '+solT(r.saldo));
   L.push('','Si tienes alguna consulta, comunícate con la oficina.');
   return L.join('\n');
@@ -431,7 +437,7 @@ function pintarReglas(){$('#reglas').innerHTML=REGLAS.map(([k,t,s])=>`<label cla
 /* ---------- Eventos ---------- */
 document.addEventListener('change',e=>{const el=e.target,d=el.dataset;
   if(d.id&&d.c){const o=ED[d.id]||={},t=D.tecnicos.find(x=>x.id===d.id)||{},v=el.value.trim();if(v===''||v===String(t[d.c]||''))delete o[d.c];else o[d.c]=v;if(!Object.keys(o).length)delete ED[d.id];guardar();pintar();return}
-  if(d.id&&d.k){const o=ED[d.id]||={};if(el.type==='checkbox')o[d.k]=el.checked;else if(el.value==='')delete o[d.k];else o[d.k]=d.q?r2(+el.value-(+d.q)):+el.value;guardar();pintar();return}
+  if(d.id&&d.k){const o=ED[eid(d.id)]||={};if(el.type==='checkbox')o[d.k]=el.checked;else if(el.value==='')delete o[d.k];else o[d.k]=d.q?r2(+el.value-(+d.q)):+el.value;guardar();pintar();return}
   if(d.regla){TAR.reglas[d.regla]=el.checked;guardar();pintarReglas();pintar();toast((el.checked?'Se aplica: ':'Desactivada: ')+REGLAS.find(r=>r[0]===d.regla)[1]);return}
   if(d.t){const v=+el.value||0;if(d.t.includes('.')){const [a,b]=d.t.split('.');TAR[a][b]=v}else TAR[d.t]=d.t==='infMax'?v/100:v;guardar();pintar();return}});
 document.addEventListener('click',async e=>{
@@ -453,7 +459,7 @@ document.addEventListener('click',async e=>{
   const f=e.target.closest('tr.fila');if(f){ABIERTA=ABIERTA===f.dataset.f?null:f.dataset.f;pintar();return}
   const b=e.target.closest('#seg button');if(b){FIL.m=b.dataset.m;document.querySelectorAll('#seg button').forEach(x=>x.classList.toggle('on',x===b));pintar()}});
 $('#buscar').addEventListener('input',e=>{FIL.q=e.target.value;pintar()});
-$('#reset').onclick=()=>{if(!confirm('¿Borrar todas las ediciones (para todos los que usan el link) y volver a los datos de la Torre?'))return;ED={};TAR=structuredClone(TAR0);guardar();pintarTarifas();pintarReglas();pintar();toast('Valores de la Torre restablecidos')};
+$('#reset').onclick=()=>{if(!confirm('¿Borrar todas las ediciones de este pago (para todos los que usan el link) y volver a los datos de la Torre?'))return;for(const k of Object.keys(ED))if(!D.edPago||k.endsWith('@'+D.edPago))delete ED[k];TAR=structuredClone(TAR0);guardar();pintarTarifas();pintarReglas();pintar();toast('Valores de la Torre restablecidos')};
 $('#imprimir').onclick=()=>window.print();
 $('#csv').onclick=()=>{
   const h=['Tecnico','Modalidad',...CONC.map(([,n])=>n),'Infancia %','Pago','Garantia anterior','Penalidad cliente','Penalidad infancia','Prestamos','Alquileres','Perdida','Herramientas','Total descuentos','Neto a pagar','Saldo','Estado'];
@@ -477,14 +483,14 @@ async function exportarExcel(){
   const cab=['Técnico','Área','Cargo','Modalidad','Periodo','Realizadas','Pagados','Infancia %','Bruto','Factor','Pago','Préstamos','  de ellos: agregados en quincena','  de ellos: cambio de fecha','Alquileres','  de ellos: agregados en quincena','  de ellos: cambio de fecha','Pérdida','  de ellos: cuota de documento','  de ellos: cambio de fecha','Herramientas','  de ellos: cambio de fecha','Penalidad por infancia','Penalidad del cliente','Total descuentos','Neto a pagar','Saldo para siguientes pagos','Estado','Celular','Correo'];
   const filas=[cab];
   for(const {t,r} of todos){const q=r.Q,rep=q.rep;
-    filas.push([t.nombre,t.area||'Técnico',t.cargo||'',MODO[t.modo],fec(D.periodos[t.modo][0])+' al '+fec(D.corte),r.act,r.serv,n2(100*r.inf),n2(r.bruto),r.pago===0&&r.bruto>0?'× 0':r.x2?'× 2':'× 1',n2(r.pago),
+    filas.push([t.nombre,t.area||'Técnico',t.cargo||'',MODO[t.modo],fec(D.periodos[t.modo][0])+' al '+fec(D.corte),r.act,r.serv,n2(100*r.inf),n2(r.bruto),r.aplaza?'Bono al '+fec(D.bonoPago):r.pago===0&&r.bruto>0?'× 0':r.x2?'× 2':'× 1',n2(r.pago),
       n2(r.prest),n2(q.prest-rep.prest),n2(rep.prest),n2(r.alq),n2(q.alq-rep.alq),n2(rep.alq),n2(r.perd),n2(r.perdDoc),n2(rep.perd),n2(r.herr),n2(rep.herr),n2(r.penInf),n2(r.penCli),n2(r.desc),n2(r.neto),n2(r.saldo),r.estado,String(val(t,'cel')||''),String(val(t,'email')||'')])}
   const S=i=>n2(filas.slice(1).reduce((s,f)=>s+(+f[i]||0),0));
   filas.push(['Total ('+todos.length+')','','','','',S(5),S(6),'',S(8),'',S(10),S(11),S(12),S(13),S(14),S(15),S(16),S(17),S(18),S(19),S(20),S(21),S(22),S(23),S(24),S(25),S(26),'','','']);
   X.utils.book_append_sheet(wb,hojaExcel(X,filas,[30,16,28,11,24,10,9,9,11,7,11,11,12,12,11,12,12,10,12,12,12,12,12,12,13,12,13,26,12,30],[8,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26]),'Liquidación');
   /* 2. Servicios: cantidad, tarifa y subtotal por concepto */
   const cs=['Técnico','Modalidad'];for(const [,n] of CONC)cs.push(n+' (cant.)',n+' (tarifa)',n+' (S/)');cs.push('Bruto','Factor','Pago');
-  const fs=[cs];for(const {t,r} of todos){const tar=TAR[t.modo],f=[t.nombre,MODO[t.modo]];for(const [k] of CONC)f.push(r.c[k]||0,+tar[k]||0,n2((r.c[k]||0)*(+tar[k]||0)));f.push(n2(r.bruto),r.pago===0&&r.bruto>0?'× 0':r.x2?'× 2':'× 1',n2(r.pago));fs.push(f)}
+  const fs=[cs];for(const {t,r} of todos){const tar=TAR[t.modo],f=[t.nombre,MODO[t.modo]];for(const [k] of CONC)f.push(r.c[k]||0,+tar[k]||0,n2((r.c[k]||0)*(+tar[k]||0)));f.push(n2(r.bruto),r.aplaza?'Bono al '+fec(D.bonoPago):r.pago===0&&r.bruto>0?'× 0':r.x2?'× 2':'× 1',n2(r.pago));fs.push(f)}
   X.utils.book_append_sheet(wb,hojaExcel(X,fs,[30,11,...CONC.flatMap(()=>[8,8,10]),11,7,11],[...CONC.flatMap((_,i)=>[3+3*i,4+3*i]),2+3*CONC.length,4+3*CONC.length]),'Servicios');
   /* 3. Cambios de fecha de pago */
   const fc=[['Técnico','Descuento','Monto','Fecha original','Nueva fecha','Efecto en el pago del '+fec(pago),'Motivo','Registrado']];
