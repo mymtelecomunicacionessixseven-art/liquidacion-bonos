@@ -233,7 +233,7 @@ function calc(t){
   /* La meta de planilla cuenta todas las actividades realizadas en el período según la Torre (decidido el 28/11) */
   const serv=CONC.reduce((s,[k])=>s+c[k],0),act=e.real!==undefined?+e.real||0:(t.real!==undefined?t.real:serv);
   const cesado=R.cese&&!!val(t,'cesado'),faltas=+val(t,'faltas')||0,memo=!!val(t,'memo'),x2v=!!val(t,'x2');
-  const infAplica=!e.exInf&&inf>TAR.infMax;
+  const infAplica=!val(t,'exInf')&&inf>TAR.infMax; /* exInf puede venir en los datos (exonerado por decisión del pago) o en las ediciones */
   const garAnt=0; /* §6.7 sin efecto desde el 28/11/2026: ya no se descuenta la garantía de una instalación pagada antes */
   const penCli=R.penCli?+val(t,'penCli')||0:0,Q=quinTec(t),prest=Math.max(0,r2((+val(t,'prest')||0)+Q.prest)),alq=Math.max(0,r2((+val(t,'alq')||0)+Q.alq)),perdDoc=cuotasDoc(t).monto,perd=Math.max(0,r2((e.perd!==undefined?+e.perd||0:perdDoc)+Q.perd)),perdMan=perd,herr=Math.max(0,r2((+val(t,'herr')||0)+Q.herr));
   let pago=0,estado='',clase='ok',penInf=0,x2=false;const aplaza=bonoDespues(t);
@@ -296,7 +296,10 @@ function detalleServicios(vis){
 function detalle(t,r){
   const tar=TAR[t.modo],chk=(k,et)=>`<div class="campo"><label for="c_${k}">${et}</label><input type="checkbox" id="c_${k}" data-id="${esc(t.id)}" data-k="${k}" ${val(t,k)?'checked':''}></div>`;
   const f=(k,et,v)=>`<div class="campo"><label>${et}</label>${num(t.id,k,v)}</div>`;
-  const cant=CONC.map(([k,n])=>`<div class="campo"><label>${n} <span class="mut">× ${sol(tar[k])} = ${sol(r.c[k]*(+tar[k]||0))}</span></label>${num(t.id,k,val(t,k),1)}</div>`).join('');
+  /* La casilla muestra todo lo que se paga (incluidas las de garantía y las sin acta, que vienen aparte en los datos); al editarla se guarda sin ellas */
+  const sa=t.sinActa||{},gr=t.garantia||{};
+  const cant=CONC.map(([k,n])=>{const ex=(+sa[k]||0)+(+gr[k]||0),nota=[gr[k]?gr[k]+' con garantía':'',sa[k]?sa[k]+' sin foto de acta':''].filter(Boolean).join(', ');
+    return `<div class="campo"><label>${n} <span class="mut">× ${sol(tar[k])} = ${sol(r.c[k]*(+tar[k]||0))}${nota?' · incluye '+nota:''}</span></label>${num(t.id,k,r.c[k],1,ex||'')}</div>`}).join('');
   const garDef=t.garAnt?(+tar[t.garAnt]||0):0,e=ED[eid(t.id)]||{};
   return `<div class="det">
   <div><h3>Servicios pagados</h3>${cant}<div class="campo"><b>Pago ${t.modo==='planilla'?'regular':''}</b><b>${sol(r.bruto)}</b></div>${r.x2?`<div class="campo"><b>Con × 2</b><b>${sol(r.pago)}</b></div>`:''}</div>
