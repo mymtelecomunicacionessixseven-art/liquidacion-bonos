@@ -97,6 +97,14 @@ tr.abierta>td{background:var(--azul-t)}
 .cfecha select,.cfecha input{max-width:190px;padding:4px 6px;border:1px solid var(--linea);border-radius:5px;background:var(--edit);font:inherit}
 .cfecha .botones{margin:6px 0}
 .reps{margin:6px 0 0;padding-left:18px}.reps li{margin-bottom:6px}
+#posp{border:1px solid var(--linea);border-radius:10px;background:var(--panel);color:var(--tinta);padding:18px 20px;width:min(520px,calc(100vw - 32px));max-height:88vh;overflow:auto}
+#posp::backdrop{background:rgba(0,0,0,.45)}
+#posp h2{margin:0 0 4px;font-size:19px}#posp h3{margin:14px 0 4px;font-size:14px}
+#posp select,#posp input[type=text]{max-width:100%;padding:5px 7px;border:1px solid var(--linea);border-radius:5px;background:var(--edit);font:inherit}
+#posp .botones{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.posBtn{display:block;margin:3px 0 0 auto;padding:1px 6px;font-size:11px;font-weight:600;color:var(--azul);white-space:nowrap}
+button.docOk{display:block;margin:2px 0 0 auto;padding:0;border:0;background:none;text-align:right;text-decoration:underline;white-space:normal}
+@media print{.posBtn{display:none}}
 button.mini{padding:2px 8px;font-size:12px}button.mini.sure{background:var(--mal);color:#fff;border-color:var(--mal)}
 .docOk.rep{color:var(--ave)}
 @media print{.cfecha form,.cfecha .campo,.cfecha .botones,button.mini{display:none}}
@@ -155,7 +163,7 @@ details summary{cursor:pointer;font-weight:600}
     <tbody id="tabla"></tbody>
     <tfoot id="pie"></tfoot>
   </table></div>
-  <p class="mut" style="margin:0">Las casillas amarillas se editan aquí mismo. Pulsa un técnico para ver y editar cantidades, condiciones y el resto de descuentos. Los cambios se guardan en este navegador.</p>
+  <p class="mut" style="margin:0">Las casillas amarillas se editan aquí mismo. Pulsa un técnico para ver y editar cantidades, condiciones y el resto de descuentos. Pulsa <b>Posponer</b> debajo de un descuento para pasarlo, completo o en parte, a otra fecha de pago: queda registrado para todos y también en "Descuentos de la quincena".</p>
   <div class="caja">
     <h2 style="margin:0 0 4px;font-size:18px">Detalle del cálculo por tipo de servicio</h2>
     <p class="mut" style="margin:0 0 8px">Cada casilla muestra cantidad × valor por servicio y, debajo, el subtotal. Cuentan todos los servicios realizados (completos en la Torre). Luego se aplican el × 2, la penalidad por infancia y los descuentos.</p>
@@ -195,6 +203,7 @@ details summary{cursor:pointer;font-weight:600}
 </main>
 </div>
 <div id="hojaFrame" hidden><iframe id="marco" title="Hoja"></iframe></div>
+<dialog id="posp" aria-labelledby="posT"></dialog>
 <div id="toast" hidden></div>
 
 <script>
@@ -272,10 +281,10 @@ function pintar(){
   av.push('Registra a mano lo que la Torre no trae: códigos observados, inasistencias, memorándums y penalidades del cliente.');
   $('#avisos').innerHTML='<ul>'+av.map(a=>'<li>'+a+'</li>').join('')+'</ul>';
   $('#tabla').innerHTML=vis.map(({t,r})=>{const ab=ABIERTA===t.id;
-    return `<tr class="fila${ab?' abierta':''}" data-f="${esc(t.id)}"><td><b>${esc(corto(t.nombre))}</b></td><td style="white-space:nowrap"><label class="mut" title="No aplicarle a este técnico la penalidad por averías de infancia"><input type="checkbox" data-id="${esc(t.id)}" data-k="exInf" ${val(t,'exInf')?'checked':''}> Inf.</label></td><td>${t.area&&t.area!=='Técnico'?`<span class="chip area" title="${esc(t.cargo||t.area)}">${esc(t.area)}</span>`:`<span class="chip ${t.modo==='planilla'?'neu':'ave'}" title="${MODO[t.modo]}">${t.modo==='planilla'?'Planilla':'Prod.'}</span>`}</td><td class="n">${r.act}</td><td class="n"><b>${r.serv}</b>${r.act>r.serv?`<div class="mut">${r.act-r.serv} no se pagan</div>`:''}</td><td class="n">${pct(r.inf)}</td><td class="n">${sol(r.pago)}</td><td class="n">${num(t.id,'prest',r2((+val(t,'prest')||0)+r.Q.prest)||'',0,r.Q.prest)}${etqQ(r,'prest')}</td><td class="n">${num(t.id,'alq',r2((+val(t,'alq')||0)+r.Q.alq)||'',0,r.Q.alq)}${etqQ(r,'alq')}</td><td class="n">${num(t.id,'perd',r.perd||'',0,r.Q.rep.perd||'')}${etqQ(r,'perd')}${r.perdDoc?`<div class="docOk" title="Cuota de documento de pérdida que vence en el período">doc. ${sol(r.perdDoc)}</div>`:''}</td><td class="n">${num(t.id,'herr',r2((+val(t,'herr')||0)+r.Q.herr)||'',0,r.Q.herr)}${etqQ(r,'herr')}</td><td class="n">${sol(r.otros)}</td><td class="n"><b>${sol(r.neto)}</b>${r.saldo?`<div class="mut">Saldo ${sol(r.saldo)}</div>`:''}</td><td><span class="chip est ${r.clase}">${esc(r.estado)}</span></td></tr>`+(ab?`<tr><td colspan="14" style="padding:0">${detalle(t,r)}</td></tr>`:'')}).join('')||'<tr><td colspan="14">Ningún técnico con ese filtro.</td></tr>';
+    return `<tr class="fila${ab?' abierta':''}" data-f="${esc(t.id)}"><td><b>${esc(corto(t.nombre))}</b></td><td style="white-space:nowrap"><label class="mut" title="No aplicarle a este técnico la penalidad por averías de infancia"><input type="checkbox" data-id="${esc(t.id)}" data-k="exInf" ${val(t,'exInf')?'checked':''}> Inf.</label></td><td>${t.area&&t.area!=='Técnico'?`<span class="chip area" title="${esc(t.cargo||t.area)}">${esc(t.area)}</span>`:`<span class="chip ${t.modo==='planilla'?'neu':'ave'}" title="${MODO[t.modo]}">${t.modo==='planilla'?'Planilla':'Prod.'}</span>`}</td><td class="n">${r.act}</td><td class="n"><b>${r.serv}</b>${r.act>r.serv?`<div class="mut">${r.act-r.serv} no se pagan</div>`:''}</td><td class="n">${pct(r.inf)}</td><td class="n">${sol(r.pago)}</td><td class="n">${num(t.id,'prest',r2((+val(t,'prest')||0)+r.Q.prest)||'',0,r.Q.prest)}${etqQ(r,'prest',t)}</td><td class="n">${num(t.id,'alq',r2((+val(t,'alq')||0)+r.Q.alq)||'',0,r.Q.alq)}${etqQ(r,'alq',t)}</td><td class="n">${num(t.id,'perd',r.perd||'',0,r.Q.perd||'')}${etqQ(r,'perd',t)}${r.perdDoc?`<div class="docOk" title="Cuota de documento de pérdida que vence en el período">doc. ${sol(r.perdDoc)}</div>`:''}</td><td class="n">${num(t.id,'herr',r2((+val(t,'herr')||0)+r.Q.herr)||'',0,r.Q.herr)}${etqQ(r,'herr',t)}</td><td class="n">${sol(r.otros)}</td><td class="n"><b>${sol(r.neto)}</b>${r.saldo?`<div class="mut">Saldo ${sol(r.saldo)}</div><button type="button" class="posBtn" data-posponer="${esc(t.id)}" data-con="saldo" title="Pasar a otra fecha lo que el pago no alcanza a cubrir">Posponer saldo</button>`:''}</td><td><span class="chip est ${r.clase}">${esc(r.estado)}</span></td></tr>`+(ab?`<tr><td colspan="14" style="padding:0">${detalle(t,r)}</td></tr>`:'')}).join('')||'<tr><td colspan="14">Ningún técnico con ese filtro.</td></tr>';
   const S=k=>vis.reduce((s,x)=>s+x.r[k],0);
   $('#pie').innerHTML=`<tr><td colspan="3"><b>Total (${vis.length})</b></td><td class="n"><b>${S('act')}</b></td><td class="n"><b>${S('serv')}</b></td><td></td><td class="n"><b>${sol(S('pago'))}</b></td><td class="n">${sol(S('prest'))}</td><td class="n">${sol(S('alq'))}</td><td class="n">${sol(S('perd'))}</td><td class="n">${sol(S('herr'))}</td><td class="n">${sol(S('otros'))}</td><td class="n"><b>${sol(S('neto'))}</b></td><td></td></tr>`;
-  $('#detServ').innerHTML=detalleServicios(vis);ajustarBarra();pintarDocs();
+  $('#detServ').innerHTML=detalleServicios(vis);ajustarBarra();pintarDocs();pintarPosReps();
   $('#g1').innerHTML=barras('Neto a pagar por técnico',vis.map(x=>({n:corto(x.t.nombre),v:[x.r.pago,x.r.desc,x.r.neto]})),['Pago','Descuentos','Neto']);
   const tipos=[['Penalidad del cliente','penCli'],['Penalidad por infancia','penInf'],['Préstamos','prest'],['Alquileres de carros','alq'],['Pérdida','perd'],['Herramientas','herr']];
   $('#g2').innerHTML=barras('Descuentos por tipo',tipos.map(([n,k])=>({n,v:[vis.filter(x=>x.t.modo==='planilla').reduce((s,x)=>s+x.r[k],0),vis.filter(x=>x.t.modo==='produccion').reduce((s,x)=>s+x.r[k],0)]})),['Planilla','Producción']);
@@ -320,10 +329,47 @@ function detalle(t,r){
 }
 
 /* ---------- Cambiar la fecha de pago de un descuento (préstamo, alquiler, pérdida o herramientas) ---------- */
-function etqQ(r,k){const rep=r.Q.rep[k]||0,nue=r2((r.Q[k]||0)-rep),c=`corte del ${fec(D.pago||D.corte)}`;let s='';
+function etqQ(r,k,t){const rep=r.Q.rep[k]||0,nue=r2((r.Q[k]||0)-rep),c=`corte del ${fec(D.pago||D.corte)}`;let s='';
   if(nue)s+=`<div class="docOk" title="Agregado en Descuentos de la quincena (${c}); ya está sumado en la casilla">incluye quincena ${sol(nue)}</div>`;
-  if(rep)s+=`<div class="docOk rep" title="Cambio de fecha de pago; ya está sumado en la casilla">${rep<0?'pasa a otra fecha':'viene de otra fecha'} ${rep<0?'−':'+'}${sol(Math.abs(rep))}</div>`;
+  /* Un renglón por cada cambio de fecha, con la fecha a la que va o de la que viene; al pulsarlo se abre para ver o deshacer */
+  const pago=D.pago||D.corte;
+  for(const x of repTec(t))if(x.concepto===k&&(x.de===pago||x.a===pago)){const sale=x.de===pago;
+    s+=`<button type="button" class="docOk rep" data-posponer="${esc(t.id)}" data-con="${k}" title="Cambio de fecha de pago, ya aplicado en la casilla. Pulsa para verlo o deshacerlo">${sale?'pasa al '+fec(x.a)+' −':'viene del '+fec(x.de)+' +'}${sol(x.monto)}</button>`}
+  if(r[k]>0)s+=`<button type="button" class="posBtn" data-posponer="${esc(t.id)}" data-con="${k}" aria-label="Posponer ${esc(CONC_REP[k].toLowerCase())} de ${esc(corto(t.nombre))}">Posponer</button>`;
   return s}
+/* ---------- Ventana "Posponer": pasa uno o varios descuentos de este pago a otra fecha ---------- */
+const ORDEN_SALDO=['prest','herr','perd','alq'];
+let POS=null;
+function abrirPos(id,con){const t=D.tecnicos.find(x=>x.id===id);if(!t)return;const r=calc(t),pago=D.pago||D.corte,d=$('#posp');POS=id;
+  const ini={};if(con==='saldo'){let q=r.saldo;for(const k of ORDEN_SALDO){const v=r2(Math.min(q,r[k]));if(v>0)ini[k]=v;q=r2(q-v)}}else if(r[con]>0)ini[con]=r[con];
+  const ks=Object.keys(CONC_REP).filter(k=>r[k]>0);
+  d.innerHTML=`<h2 id="posT">Posponer descuentos de ${esc(corto(t.nombre))}</h2><p class="mut" style="margin:0 0 8px">Pago del ${fec(pago)}. Escribe cuánto pasa a otra fecha; lo que dejes vacío se descuenta en este pago.</p>
+  ${!SYNCQ?'<p class="aviso">Ahora no hay conexión con los datos compartidos de MYM, así que no se pueden cambiar fechas. Abre primero "Descuentos de la quincena" con su clave y vuelve a intentar.</p>'
+  :ks.length?`<form id="fPos">${ks.map(k=>`<div class="campo"><label for="pos_${k}">${CONC_REP[k]} <span class="mut">(tiene ${sol(r[k])})</span></label><input type="number" id="pos_${k}" data-pk="${k}" min="0" max="${r[k]}" step="0.01" value="${ini[k]||''}" placeholder="0.00"></div>`).join('')}
+    <div class="campo"><label for="pos_f">Nueva fecha de pago</label><select id="pos_f">${fechasPago(pago,12).map(f=>`<option value="${f}">${fec(f)}</option>`).join('')}</select></div>
+    <div class="campo"><label for="pos_m">Motivo <span class="mut">(opcional)</span></label><input type="text" id="pos_m" maxlength="120" placeholder="Ej.: acuerdo con el técnico"></div>
+    <p id="posMsg" class="mut" aria-live="polite" style="margin:8px 0 0"></p>
+    <div class="botones"><button class="pri" id="posOk">Posponer</button><button type="button" data-postodo>Todo lo de este pago</button><button type="button" data-poscerrar>Cerrar</button></div></form>`
+  :'<p class="mut">No le queda nada por descontar en este pago.</p>'}
+  <div id="posReps"></div>${SYNCQ&&ks.length?'':'<div class="botones"><button type="button" data-poscerrar>Cerrar</button></div>'}`;
+  pintarPosReps();resumenPos();if(!d.open)d.showModal()}
+function leerPos(){return [...document.querySelectorAll('#posp [data-pk]')].map(i=>({k:i.dataset.pk,v:r2(+i.value||0)})).filter(x=>x.v!==0)}
+function resumenPos(){const m=$('#posMsg');if(!m)return;const s=r2(leerPos().reduce((a,x)=>a+x.v,0));m.textContent=s>0?sol(s)+' pasa al '+fec($('#pos_f').value)+'.':'Escribe al menos un monto.'}
+function pintarPosReps(){const c=$('#posReps'),t=POS&&D.tecnicos.find(x=>x.id===POS);if(!c||!t)return;
+  const l=repTec(t).sort((a,b)=>(a.de+a.a).localeCompare(b.de+b.a));
+  c.innerHTML=l.length?`<h3>Cambios de fecha registrados</h3><ul class="reps">${l.map(x=>`<li><b>${sol(x.monto)}</b> de ${esc(CONC_REP[x.concepto].toLowerCase())}: ${fec(x.de)} → ${fec(x.a)}${x.motivo?`<br><span class="mut">${esc(x.motivo)}</span>`:''} <button type="button" class="mini" data-deshacer="${esc(x.id)}">Deshacer</button></li>`).join('')}</ul>`:''}
+$('#posp').addEventListener('close',()=>{POS=null;$('#posp').innerHTML=''});
+$('#posp').addEventListener('input',resumenPos);
+$('#posp').addEventListener('click',e=>{if(e.target.closest('[data-poscerrar]'))return $('#posp').close();
+  if(e.target.closest('[data-postodo]')){document.querySelectorAll('#posp [data-pk]').forEach(i=>i.value=i.max);resumenPos()}});
+$('#posp').addEventListener('submit',async e=>{e.preventDefault();const t=D.tecnicos.find(x=>x.id===POS),m=$('#posMsg'),ok=$('#posOk');if(!t||ok.disabled)return;
+  const r=calc(t),lista=leerPos(),a=$('#pos_f').value,motivo=$('#pos_m').value.trim(),de=D.pago||D.corte;
+  if(!lista.length){m.textContent='Escribe al menos un monto.';return}
+  for(const x of lista)if(x.v<0||x.v>r[x.k]+0.001){m.textContent='En '+CONC_REP[x.k].toLowerCase()+' puedes mover hasta '+sol(r[x.k])+'.';return}
+  ok.disabled=true;m.textContent='Guardando…';const creado=new Date().toISOString();
+  const nuevos=lista.map(x=>({id:'r'+Date.now().toString(36)+Math.random().toString(36).slice(2,7),tecnico:t.nombre,concepto:x.k,monto:x.v,de,a,motivo,creado}));
+  try{await guardarRep(l=>[...l.filter(x=>!nuevos.some(n=>n.id===x.id)),...nuevos]);$('#posp').close();toast(sol(lista.reduce((s,x)=>s+x.v,0))+' de '+corto(t.nombre)+' pasa al '+fec(a))}
+  catch(err){m.textContent='No se pudo guardar el cambio. Revisa la conexión e intenta de nuevo.';ok.disabled=false}});
 function cambioFecha(t,r){
   const pago=D.pago||D.corte,id=esc(t.id),reps=repTec(t).sort((a,b)=>(a.de+a.a).localeCompare(b.de+b.a));
   const ops=[['prest',r.prest],['alq',r.alq],['perd',r.perd],['herr',r.herr]].filter(x=>x[1]>0);
@@ -449,6 +495,7 @@ document.addEventListener('change',e=>{const el=e.target,d=el.dataset;
   if(d.regla){TAR.reglas[d.regla]=el.checked;guardar();pintarReglas();pintar();toast((el.checked?'Se aplica: ':'Desactivada: ')+REGLAS.find(r=>r[0]===d.regla)[1]);return}
   if(d.t){const v=+el.value||0;if(d.t.includes('.')){const [a,b]=d.t.split('.');TAR[a][b]=v}else TAR[d.t]=d.t==='infMax'?v/100:v;guardar();pintar();return}});
 document.addEventListener('click',async e=>{
+  const po=e.target.closest('[data-posponer]');if(po){abrirPos(po.dataset.posponer,po.dataset.con);return}
   const mv=e.target.closest('[data-mover]');if(mv){const t=D.tecnicos.find(x=>x.id===mv.dataset.mover);if(!t)return;
     const sel=document.getElementById('rc_c_'+t.id),op=sel.selectedOptions[0],max=+op.dataset.max,monto=r2(+document.getElementById('rc_m_'+t.id).value);
     const a=document.getElementById('rc_f_'+t.id).value,motivo=document.getElementById('rc_t_'+t.id).value.trim();
@@ -458,12 +505,15 @@ document.addEventListener('click',async e=>{
       toast(sol(monto)+' de '+CONC_REP[sel.value].toLowerCase()+' pasa al '+fec(a))}
     catch(err){toast('No se pudo guardar el cambio de fecha: '+(err.message||err));mv.disabled=false}return}
   const dh=e.target.closest('[data-deshacer]');if(dh){
+    /* Si ese monto ya se volvió a mover desde su nueva fecha, hay que deshacer primero el último cambio */
+    const xr=QREP.find(x=>x.id===dh.dataset.deshacer);
+    if(xr&&QREP.some(y=>y.id!==xr.id&&normN(y.tecnico)===normN(xr.tecnico)&&y.concepto===xr.concepto&&y.de===xr.a&&y.creado>xr.creado))return toast('Ese monto se movió otra vez desde el '+fec(xr.a)+': deshaz primero ese cambio');
     if(!dh.classList.contains('sure')){dh.classList.add('sure');dh.textContent='¿Deshacer? Sí';return}
-    dh.disabled=true;try{await guardarRep(l=>l.filter(x=>x.id!==dh.dataset.deshacer));toast('Cambio de fecha deshecho')}catch(err){toast('No se pudo deshacer');dh.disabled=false}return}
+    dh.disabled=true;try{await guardarRep(l=>l.filter(x=>x.id!==dh.dataset.deshacer));if(POS)abrirPos(POS,'');toast('Cambio de fecha deshecho')}catch(err){toast('No se pudo deshacer');dh.disabled=false}return}
   const cp=e.target.closest('[data-copiar]');if(cp){const t=D.tecnicos.find(x=>x.id===cp.dataset.copiar);if(!t)return;
     try{await navigator.clipboard.writeText(resumenTexto(t,calc(t),true));toast('Mensaje copiado: pégalo en WhatsApp o en el correo')}catch(err){toast('No se pudo copiar; abre "Ver el mensaje" y cópialo de ahí')}return}
   const g=e.target.closest('[data-serie]');if(g){OCULTAS[g.dataset.serie]=!OCULTAS[g.dataset.serie];pintar();return}
-  if(e.target.closest('input,label,.det'))return;
+  if(e.target.closest('input,label,.det,dialog'))return;
   const f=e.target.closest('tr.fila');if(f){ABIERTA=ABIERTA===f.dataset.f?null:f.dataset.f;pintar();return}
   const b=e.target.closest('#seg button');if(b){FIL.m=b.dataset.m;document.querySelectorAll('#seg button').forEach(x=>x.classList.toggle('on',x===b));pintar()}});
 $('#buscar').addEventListener('input',e=>{FIL.q=e.target.value;pintar()});
