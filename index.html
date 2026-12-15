@@ -222,8 +222,12 @@ const eid=(id,k)=>D&&D.edPago&&!CONTACTO.includes(k)?id+'@'+D.edPago:id;
 /* El bono de planilla se paga al cierre del mes: en el pago del 15 se muestra el avance, sin sumarlo */
 const bonoDespues=t=>t.modo==='planilla'&&D.bonoPago&&D.bonoPago>(D.pago||D.corte);
 const val=(t,k)=>{const e=ED[eid(t.id,k)]||{};return e[k]!==undefined?e[k]:(t[k]!==undefined?t[k]:0)};
+/* Pagos en los que la gerencia decidió no aplicar ninguna penalidad (infancia, inasistencias, memorándum ni cliente) */
+const PAGOS_SIN_PENALIDAD=['2026-12-15'];
+const REGLAS_PEN=['infPlan','infProd','faltas','memo','penCli'];
+const sinPen=()=>!!D&&PAGOS_SIN_PENALIDAD.includes(D.pago||D.corte);
 function calc(t){
-  const R=TAR.reglas,e=ED[eid(t.id)]||{};
+  const R=sinPen()?{...TAR.reglas,...Object.fromEntries(REGLAS_PEN.map(k=>[k,false]))}:TAR.reglas,e=ED[eid(t.id)]||{};
   /* Cláusula de foto de acta eliminada el 28/11: las órdenes completadas sin acta también se pagan */
   /* 28/11: se pagan todas las completadas. Cláusulas de acta y de exclusión por garantía eliminadas; traslados y cambios van a su tarifa */
   const tar=TAR[t.modo],c={},sa=t.sinActa||{},gr=t.garantia||{};for(const [k] of CONC)c[k]=(+val(t,k)||0)+(+sa[k]||0)+(+gr[k]||0);
@@ -264,6 +268,7 @@ function pintar(){
   $('#kpis').innerHTML=[[sol(tot('')),'Total neto a pagar'],[sol(tot('planilla')),'Planilla · '+fec(D.periodos.planilla[0])+' al '+fec(D.periodos.planilla[1])+(D.bonoPago&&D.bonoPago>(D.pago||D.corte)?' (bono se paga el '+fec(D.bonoPago).slice(0,5)+')':'')],[sol(tot('produccion')),'Producción · '+fec(D.periodos.produccion[0])+' al '+fec(D.periodos.produccion[1])],[sol(desc),'Descuentos y penalidades'],[cob+' de '+todos.length,'Técnicos que cobran']].map(([b,s])=>`<div class="kpi"><b>${b}</b><span>${esc(s)}</span></div>`).join('');
   const sinCl=D.tecnicos.reduce((s,t)=>s+(t.sinOrig||0),0),av=[];
   if(sinCl)av.push(`<b>${sinCl} instalaciones sin clasificar</b> (la Torre no dice si son horizontales o verticales) están sumadas en Horizontal. Si alguna es vertical, pásala de Horizontal a Vertical en el técnico.`);
+  if(sinPen())av.push('<b>En el pago del '+fec(D.pago)+' no se aplica ninguna penalidad</b> (infancia, inasistencias, memorándum ni cliente), aunque esté marcada o registrada.');
   av.push('Registra a mano lo que la Torre no trae: códigos observados, inasistencias, memorándums y penalidades del cliente.');
   $('#avisos').innerHTML='<ul>'+av.map(a=>'<li>'+a+'</li>').join('')+'</ul>';
   $('#tabla').innerHTML=vis.map(({t,r})=>{const ab=ABIERTA===t.id;
@@ -435,7 +440,7 @@ function guardar(){guardarLocal();programarSubida()}
 /* Si este corte aún no tiene ediciones en este equipo, se toman las del corte anterior más reciente (el servidor las trae igual si hay conexión) */
 function edicionesPrevias(){try{const p='mym.liquidacion.ediciones.',ks=Object.keys(localStorage).filter(k=>k.startsWith(p)&&k<CLAVE_ED).sort();return ks.length?localStorage.getItem(ks[ks.length-1]):null}catch(e){return null}}
 function cargar(){try{const g=JSON.parse(localStorage.getItem(CLAVE_ED)||edicionesPrevias()||'null');if(g){ED=g.ED||{};/* Tarifas guardadas con una versión anterior: se toman las vigentes */TAR=(g.TAR||{}).ver===TAR0.ver?{...structuredClone(TAR0),...g.TAR}:{...structuredClone(TAR0),reglas:(g.TAR||{}).reglas||TAR0.reglas};TAR.reglas={...TAR0.reglas,...(g.TAR||{}).reglas}}}catch(e){}}
-function pintarReglas(){$('#reglas').innerHTML=REGLAS.map(([k,t,s])=>`<label class="campo" style="grid-template-columns:auto 1fr auto"><input type="checkbox" data-regla="${k}" ${TAR.reglas[k]?'checked':''}><span>${esc(t)}</span><span class="chip ${TAR.reglas[k]?'ok':'mal'}">${TAR.reglas[k]?'Se aplica':'Desactivada'} · ${esc(s)}</span></label>`).join('')}
+function pintarReglas(){$('#reglas').innerHTML=REGLAS.map(([k,t,s])=>`<label class="campo" style="grid-template-columns:auto 1fr auto"><input type="checkbox" data-regla="${k}" ${TAR.reglas[k]?'checked':''}><span>${esc(t)}</span><span class="chip ${sinPen()&&REGLAS_PEN.includes(k)?'neu':TAR.reglas[k]?'ok':'mal'}">${sinPen()&&REGLAS_PEN.includes(k)?'Sin efecto en este pago':TAR.reglas[k]?'Se aplica':'Desactivada'} · ${esc(s)}</span></label>`).join('')}
 
 /* ---------- Eventos ---------- */
 document.addEventListener('change',e=>{const el=e.target,d=el.dataset;
