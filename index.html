@@ -217,7 +217,8 @@ const titulo=s=>String(s).toLowerCase().replace(/(^|[\s,])(\p{L})/gu,(m,a,b)=>a+
 const corto=t=>{const x=D&&D.tecnicos&&D.tecnicos.find(y=>y.nombre===t);if(x&&x.corto)return x.corto;const p=t.split(',');if(p.length<2)return titulo(t);const ap=p[0].trim().split(' '),no=p[1].trim().split(' ')[0];const a=ap[0].length<=3&&ap[1]?ap[0]+' '+ap[1]:ap[0];return titulo(no+' '+a)};
 function toast(t){const e=$('#toast');e.textContent=t;e.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>e.hidden=true,2600)}
 
-const CONC=[['hor','Horizontal'],['ver','Vertical'],['b2b','B2B o referido'],['ave','Avería sin cableado'],['rec','Avería con cableado'],['rut','Rutinas'],['te','Traslado externo'],['ti','Traslado interno'],['ce','Cambio de equipo']];
+const CONC=[['hor','Horizontal'],['ver','Vertical'],['b2b','B2B o referido'],['ave','Avería sin cableado'],['rec','Avería con cableado'],['rut','Rutinas'],['te','Traslado externo'],['ti','Traslado interno'],['ce','Cambio de equipo'],['hex','Instalaciones horas adicionales']];
+/* hex se anota a mano (la Torre no la trae): suma al pago con su propio valor, pero no a los servicios realizados ni a la meta */
 const TAR0={ver:'2026-11-28d',planilla:{hor:5,ver:4,b2b:7,sin:5,ave:2,rec:3,rut:2,te:4,ti:2,ce:2},produccion:{hor:75,ver:65,b2b:85,sin:75,ave:25,rec:40,rut:25,te:40,ti:25,ce:25},meta:75,infMax:0.03,penCod:5,faltasMax:2,reglas:{x2:true,infPlan:true,faltas:true,memo:true,cese:true,infProd:true,garAnt:true,penCli:true}};
 /* Penalidades de las políticas que se pueden activar o desactivar */
 const REGLAS=[['x2','Planilla: multiplicador × 2 al llegar a la meta de actividades realizadas (automático, sin validación)','Bonos §5'],['infPlan','Planilla: sin bono si las averías de infancia superan el máximo','Bonos §6.4'],['faltas','Planilla: sin bono con inasistencias injustificadas','Bonos §10'],['memo','Planilla: sin bono con memorándum o falta de conducta','Bonos §8'],['infProd','Producción: penalidad por código si la infancia supera el máximo','Producción §5.4'],['cese','Sin pago si cesó antes de la fecha de pago','Bonos §6.2 · Producción §5.2'],['penCli','Descontar la penalidad del cliente','Bonos §9 · Producción §7 y §8']];
@@ -244,7 +245,7 @@ function calc(t){
   const bruto=CONC.reduce((s,[k])=>s+c[k]*(+tar[k]||0),0);
   const inst=+val(t,'inst')||0,gar=+val(t,'gar')||0,inf=inst?gar/inst:0,cod=+val(t,'cod')||0;
   /* La meta de planilla cuenta todas las actividades realizadas en el período según la Torre (decidido el 28/11) */
-  const serv=CONC.reduce((s,[k])=>s+c[k],0),act=e.real!==undefined?+e.real||0:(t.real!==undefined?t.real:serv);
+  const serv=CONC.reduce((s,[k])=>k==='hex'?s:s+c[k],0),act=e.real!==undefined?+e.real||0:(t.real!==undefined?t.real:serv);
   const cesado=R.cese&&!!val(t,'cesado'),faltas=+val(t,'faltas')||0,memo=!!val(t,'memo'),x2v=!!val(t,'x2');
   const infAplica=!val(t,'exInf')&&inf>TAR.infMax; /* exInf puede venir en los datos (exonerado por decisión del pago) o en las ediciones */
   const garAnt=0; /* §6.7 sin efecto desde el 28/11/2026: ya no se descuenta la garantía de una instalación pagada antes */
@@ -296,7 +297,7 @@ function ajustarBarra(){const caja=$('#detCaja'),barra=$('#detBarra');barra.firs
 function detalleServicios(vis){
   /* Vista compacta: montos sin "S/" y nombres de columna cortos (el nombre completo va en el título) */
   const nf=x=>(+x||0).toLocaleString('es-PE',{maximumFractionDigits:2});
-  const CORTO={hor:'Horiz.',ver:'Vert.',b2b:'B2B',ave:'Av. sin cab.',rec:'Av. con cab.',rut:'Rutinas',te:'Trasl. ext.',ti:'Trasl. int.',ce:'Cambio equipo'};
+  const CORTO={hor:'Horiz.',ver:'Vert.',b2b:'B2B',ave:'Av. sin cab.',rec:'Av. con cab.',rut:'Rutinas',te:'Trasl. ext.',ti:'Trasl. int.',ce:'Cambio equipo',hex:'Inst. hs. adic.'};
   const celda=(c,v)=>c?`<td class="n"><div class="q">${c}×${nf(v)}</div><b>${nf(c*v)}</b></td>`:'<td class="n mut">—</td>';
   const m=x=>x?`<td class="n">${nf(x)}</td>`:'<td class="n mut">—</td>';
   const th=(t,full)=>`<th class="n" title="${esc(full||t)}">${esc(t)}</th>`;
@@ -309,11 +310,12 @@ function detalleServicios(vis){
 }
 function detalle(t,r){
   const tar=TAR[t.modo],chk=(k,et)=>`<div class="campo"><label for="c_${k}">${et}</label><input type="checkbox" id="c_${k}" data-id="${esc(t.id)}" data-k="${k}" ${val(t,k)?'checked':''}></div>`;
-  const f=(k,et,v)=>`<div class="campo"><label>${et}</label>${num(t.id,k,v)}</div>`;
+  const f=(k,et,v,q)=>`<div class="campo"><label>${et}</label>${num(t.id,k,v,0,q)}</div>`;
   /* La casilla muestra todo lo que se paga (incluidas las de garantía y las sin acta, que vienen aparte en los datos); al editarla se guarda sin ellas */
   const sa=t.sinActa||{},gr=t.garantia||{};
   const cant=CONC.map(([k,n])=>{const ex=(+sa[k]||0)+(+gr[k]||0),nota=[gr[k]?gr[k]+' con garantía':'',sa[k]?sa[k]+' sin foto de acta':''].filter(Boolean).join(', ');
-    return `<div class="campo"><label>${n} <span class="mut">× ${sol(tar[k])} = ${sol(r.c[k]*(+tar[k]||0))}${nota?' · incluye '+nota:''}</span></label>${num(t.id,k,r.c[k],1,ex||'')}</div>`}).join('');
+    return `<div class="campo"><label>${n} <span class="mut">× ${sol(tar[k])} = ${sol(r.c[k]*(+tar[k]||0))}${nota?' · incluye '+nota:''}</span></label>${num(t.id,k,r.c[k],1,ex||'')}</div>`}).join('')
+    +`<div class="campo"><label for="vhex_${esc(t.id)}"><span class="mut">Valor de cada instalación en horas adicionales (S/), igual para todos los de ${t.modo==='planilla'?'Planilla':'Producción'}</span></label><input type="number" min="0" step="any" id="vhex_${esc(t.id)}" data-t="${t.modo}.hex" value="${+tar.hex||''}" placeholder="0.00"></div>${r.c.hex&&!(+tar.hex)?'<p class="aviso" style="margin:4px 0">Falta el valor de las instalaciones en horas adicionales: todavía no suman al pago.</p>':''}`;
   const garDef=t.garAnt?(+tar[t.garAnt]||0):0,e=ED[eid(t.id)]||{};
   return `<div class="det">
   <div><h3>Servicios pagados</h3>${cant}<div class="campo"><b>Pago ${t.modo==='planilla'?'regular':''}</b><b>${sol(r.bruto)}</b></div>${r.x2?`<div class="campo"><b>Con × 2</b><b>${sol(r.pago)}</b></div>`:''}</div>
@@ -321,7 +323,7 @@ function detalle(t,r){
   ${t.modo==='planilla'?`${f('real',`Actividades realizadas (meta ${TAR.meta}): ${r.act>=TAR.meta?'llega':'faltan '+(TAR.meta-r.act)}`,r.act)}${f('faltas','Inasistencias injustificadas',val(t,'faltas')||'')}${chk('memo','Memorándum o falta de conducta')}`:`${f('cod','Códigos ejecutados',val(t,'cod'))}<div class="campo"><span>Penalidad por infancia</span><b>${sol(r.penInf)}</b></div>`}
   ${r.nSinActa?`<div class="campo"><span>Órdenes sin foto de acta en la Torre (ya incluidas en el pago)</span><span class="chip neu">${r.nSinActa}</span></div>`:''}
   ${chk('exInf','Exonerar de la penalidad por infancia')}${chk('cesado','Cesó antes de la fecha de pago')}</div>
-  <div><h3>Descuentos</h3>${f('penCli','Penalidad del cliente',val(t,'penCli')||'')}${f('prest','Préstamos',val(t,'prest')||'')}${f('alq','Alquileres de carros',val(t,'alq')||'')}${f('perd',r.perdDoc?`Pérdida (cuota de documento ${sol(r.perdDoc)})`:'Pérdida',r.perd||'')}${f('herr','Herramientas',val(t,'herr')||'')}
+  <div><h3>Descuentos</h3>${f('penCli','Penalidad del cliente',val(t,'penCli')||'')}${f('prest','Préstamos',r.prest||'',r.Q.prest)}${f('alq','Alquileres de carros',r.alq||'',r.Q.alq)}${f('perd',r.perdDoc?`Pérdida (cuota de documento ${sol(r.perdDoc)})`:'Pérdida',r.perd||'',r.Q.perd)}${f('herr','Herramientas',r.herr||'',r.Q.herr)}
   <div class="campo"><b>Total descuentos</b><b>${sol(r.desc)}</b></div><div class="campo"><b>Neto a pagar</b><b>${sol(r.neto)}</b></div>${r.saldo?`<div class="campo"><span>Saldo para meses siguientes</span><b>${sol(r.saldo)}</b></div>`:''}
   ${cambioFecha(t,r)}</div>
   <div><h3>Observaciones de la Torre</h3><p class="mut" style="margin:0">${esc(t.obs||'Sin observaciones.')}</p></div>
@@ -400,7 +402,7 @@ function resumenTexto(t,r,wa){
   L.push('Hola '+nombrePila(t).split(' ')[0]+', este es el detalle de tu '+(t.modo==='planilla'?'bono (planilla)':'pago por producción')+' del '+fec(D.periodos[t.modo][0])+' al '+fec(D.corte)+'. Fecha de pago: '+fec(D.pago||D.corte)+'.');
   L.push('',b('Servicios pagados'));
   for(const [k,n] of CONC)if(r.c[k])L.push('• '+n+': '+r.c[k]+' × '+solT(tar[k])+' = '+solT(r.c[k]*(+tar[k]||0)));
-  if(!r.serv)L.push('• Sin servicios pagados en el período.');
+  if(!r.serv&&!r.c.hex)L.push('• Sin servicios pagados en el período.');
   if(t.modo==='planilla'){L.push(r.aplaza?'Avance del bono: '+solT(r.bruto)+'. Se paga el '+fec(D.bonoPago)+', con el cierre del mes.':r.x2?'Bono regular: '+solT(r.bruto)+' × 2 (llegaste a '+TAR.meta+' actividades) = '+b(solT(r.pago)):r.pago<r.bruto?'Bono: '+solT(r.bruto)+', no se paga ('+r.estado.toLowerCase()+'): '+b(solT(r.pago)):'Bono: '+b(solT(r.pago)));
     L.push('Actividades realizadas: '+r.act+(r.x2?'':' (meta '+TAR.meta+')')+' · Infancia: '+pct(r.inf));}
   else{L.push('Pago por producción: '+b(solT(r.pago)));L.push('Actividades realizadas: '+r.act+' · Infancia: '+pct(r.inf));}
@@ -442,7 +444,7 @@ function barras(titulo,datos,series){
   return s+'</svg><div class="mut">Pulsa la leyenda para ocultar o mostrar una serie.</div>';
 }
 function pintarTarifas(){
-  const fila=([k,n])=>`<tr><td>${n}</td><td class="n"><input type="number" min="0" step="any" data-t="planilla.${k}" value="${TAR.planilla[k]}"></td><td class="n"><input type="number" min="0" step="any" data-t="produccion.${k}" value="${TAR.produccion[k]}"></td></tr>`;
+  const fila=([k,n])=>`<tr><td>${n}</td><td class="n"><input type="number" min="0" step="any" data-t="planilla.${k}" value="${TAR.planilla[k]??0}"></td><td class="n"><input type="number" min="0" step="any" data-t="produccion.${k}" value="${TAR.produccion[k]??0}"></td></tr>`;
   $('#tarCont').innerHTML=`<div class="dos"><table><thead><tr><th>Servicio</th><th class="n">Planilla (bono)</th><th class="n">Producción</th></tr></thead><tbody>${CONC.map(fila).join('')}</tbody></table>
   <div><div class="campo"><label>Meta duplicadora de planilla (todas las actividades)</label><input type="number" min="0" data-t="meta" value="${TAR.meta}"></div><div class="campo"><label>Infancia máxima (%)</label><input type="number" min="0" step="any" data-t="infMax" value="${TAR.infMax*100}"></div><div class="campo"><label>Penalidad de producción por código (S/)</label><input type="number" min="0" step="any" data-t="penCod" value="${TAR.penCod}"></div><div class="campo"><label>Inasistencias que quitan el bono</label><input type="number" min="0" data-t="faltasMax" value="${TAR.faltasMax}"></div>
   <p class="mut">Fuente: ${esc(D.fuente)} Corte al ${fec(D.corte)}.</p></div></div>`;
@@ -493,7 +495,7 @@ document.addEventListener('change',e=>{const el=e.target,d=el.dataset;
   if(d.id&&d.c){const o=ED[d.id]||={},t=D.tecnicos.find(x=>x.id===d.id)||{},v=el.value.trim();if(v===''||v===String(t[d.c]||''))delete o[d.c];else o[d.c]=v;if(!Object.keys(o).length)delete ED[d.id];guardar();pintar();return}
   if(d.id&&d.k){const o=ED[eid(d.id)]||={};if(el.type==='checkbox')o[d.k]=el.checked;else if(el.value==='')delete o[d.k];else o[d.k]=d.q?r2(+el.value-(+d.q)):+el.value;guardar();pintar();return}
   if(d.regla){TAR.reglas[d.regla]=el.checked;guardar();pintarReglas();pintar();toast((el.checked?'Se aplica: ':'Desactivada: ')+REGLAS.find(r=>r[0]===d.regla)[1]);return}
-  if(d.t){const v=+el.value||0;if(d.t.includes('.')){const [a,b]=d.t.split('.');TAR[a][b]=v}else TAR[d.t]=d.t==='infMax'?v/100:v;guardar();pintar();return}});
+  if(d.t){const v=+el.value||0;if(d.t.includes('.')){const [a,b]=d.t.split('.');TAR[a][b]=v}else TAR[d.t]=d.t==='infMax'?v/100:v;guardar();if(!el.closest('#tarCont'))pintarTarifas();pintar();return}});
 document.addEventListener('click',async e=>{
   const po=e.target.closest('[data-posponer]');if(po){abrirPos(po.dataset.posponer,po.dataset.con);return}
   const mv=e.target.closest('[data-mover]');if(mv){const t=D.tecnicos.find(x=>x.id===mv.dataset.mover);if(!t)return;
